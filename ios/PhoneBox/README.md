@@ -98,8 +98,10 @@ iOS asks for **Local Network** access the first time; allow it, or every request
 Tailscale addresses (100.64/10) and LAN addresses (10/8, 172.16/12, 192.168/16) are the only ones the app
 accepts from a pairing link.
 
-The panel's options button (top-right `⋯`) shows the paired computer, its fingerprint and check code, the
-USB state, and offers **Forget this computer**, which deletes the Keychain item.
+The panel fills the screen. Its one native control is a round glass `⋯` (Liquid Glass on iOS 26, a material
+before) in the strip the notch keeps free: beside the notch in portrait, at the bottom of the right edge in
+landscape. It shows the paired computer, its fingerprint and check code, the USB state, and offers **Forget this
+computer**, which deletes the Keychain item.
 
 The pairing screens use compact-width spacing on iPhones and scroll vertically on shorter displays such as the
 iPhone 8's 375 × 667 point screen.
@@ -144,14 +146,29 @@ for each attached USB device when the pool has room, and favors the last working
   keeps query strings and methods, and returns the agent's status, content type and body unchanged. Only
   `GET` and `POST` are forwarded; redirects are treated as errors, like on Android.
 - The token and certificate pin exist only in native code. The WebView never receives either.
+- `PanelShim.js` also gives the panel the part of the Android bridge (`window.Android`) an iPhone can:
+  `haptic` (a light tap), `buzz` (the vibration pattern the panel plays when a session starts waiting or
+  finishes, played on the Taptic Engine), `battery` (this iPhone's level and charging state) and
+  `setBrightness` (night dimming; the phone's own brightness returns when the app leaves the foreground or the
+  computer is forgotten). `DeviceBridge.swift` is the native side.
+- `iOSTheme.css` is added after the panel's own styles: glass cards and sentence-case labels in the system
+  font. Quota-ring names wrap to a second line instead of being cut off. A widget surface chosen in the agent's
+  appearance settings still wins.
+- Only the shown page and its neighbours are drawn, the same pages `main.js` updates. `PanelShim.js` marks each
+  page two or more away with `pb-far`, and `iOSTheme.css` gives it `content-visibility: hidden`. Drawing every
+  page had made the panel's web process one of the largest on the phone.
+- When iOS ends the panel's web process, as it does under memory pressure, `PanelView` loads the panel again
+  instead of leaving the screen blank.
 
 ## Security notes
 
 - The agent's certificate is self-signed, so identity is the SHA-256 pin from the pairing link. A connection is
   accepted only when the leaf certificate matches it; otherwise the handshake is cancelled and no pairing code
   or request body is sent. There is no fallback to the system trust store.
-- No App Transport Security exception is declared. TLS is never disabled globally and no broad arbitrary-load
-  exception exists.
+- The app declares `NSAllowsArbitraryLoads`. The agent's LAN certificate (self-signed ECDSA, 20-year validity, no
+  SAN) fails App Transport Security even when the pin matches, and `NSAllowsLocalNetworking` was not enough. Agent
+  connections are still accepted only on the pin. The exception also lets the panel load plain `http` content,
+  such as a feed image.
 - The answer's `fingerprint` is compared with the link's before the token is stored; a mismatch discards the
   token and shows an error.
 - Pairing only happens after the user confirms the computer name and check code.
@@ -178,10 +195,10 @@ for each attached USB device when the pool has room, and favors the last working
   options sheet shows the real USB state.
 - **No live event stream.** The panel falls back to polling (`/agent/api/state`), so updates are slower than
   the Android stream, and features that rely on the stream (some spectrums, push events) update less often.
-- **Android-only bridge features are absent, not emulated:** light/proximity sensors, screen brightness,
-  the phone's own battery, dictation, haptics, notification buzz, volume-key page flipping, screen pinning,
-  home-screen role, forced orientation, Wake-on-LAN, the trackpad and switching computers. The panel loads and
-  works without `window.Android`; those widgets show their unavailable state.
+- **The other Android bridge features are absent, not emulated:** light/proximity sensors, dictation,
+  volume-key page flipping, screen pinning, home-screen role, forced orientation, Wake-on-LAN, the trackpad and
+  switching computers from the panel. main.js offers the panel only the bridge methods the shim defines, so those
+  widgets show their unavailable state.
 - **On iOS 15 widgets don't scale fully.** Safari 15 has no container queries or container units (they came in
   Safari 16), so, as on an Android WebView older than Chrome 105, small widgets keep details they would hide and
   some sizes don't follow the widget. The panel itself runs: keep its code free of syntax Safari 15 rejects, such
@@ -190,7 +207,6 @@ for each attached USB device when the pool has room, and favors the last working
 - The app is a foreground panel. iOS suspends it in the background; polling resumes when it is frontmost.
 - PhoneBox does not register the `phonebox://` URL scheme on iOS, so a pairing link opened from another app does
   not launch it. Pair by scanning the QR code or pasting the link inside the app.
-- No app icon asset catalog is included yet (the Simulator build uses the default icon).
 - There is no automatic update mechanism, App Store release or TestFlight build.
 - CI builds the Simulator app. A [manual test on an iPhone 16e](https://github.com/ersinkoc/phonebox/issues/604)
   confirmed pairing, panel rendering, and USB-to-Wi-Fi failover with a macOS agent.
@@ -209,8 +225,11 @@ ios/PhoneBox/
     ├── Pairing/                claim flow, Keychain-backed store, QR scanner
     ├── Networking/             pinned URLSession, agent client, device headers
     ├── USB/                    loopback USB relay (nonce-authenticated pipes)
-    ├── Panel/                  scheme handler, fetch bridge, WKWebView host
-    └── Resources/PanelShim.js  routes /agent fetches to native code
+    ├── Panel/                  scheme handler, fetch bridge, phone bridge, WKWebView host
+    └── Resources/
+        ├── PanelShim.js        routes /agent fetches to native code; the phone bridge; far pages
+        ├── iOSTheme.css        the panel's iOS look
+        └── Assets.xcassets     app icon (light, dark, tinted)
 ```
 
 The computer side lives in the agent: `agent/PhoneBox.Agent/IosUsbBridge.cs` speaks usbmuxd directly and

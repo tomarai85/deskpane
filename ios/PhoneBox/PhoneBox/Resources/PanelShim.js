@@ -132,3 +132,48 @@
     return proxy(input, init);
   };
 })();
+
+// The part of the Android shell's bridge (window.Android) an iPhone can give: a tap's haptic, the vibration when a
+// session starts waiting or finishes, this phone's battery, and the night screen's brightness. main.js offers the
+// panel only the methods defined here, so every other phone feature keeps its unavailable state. The first argument
+// of each call is the Android bridge key, which this main-frame-only shim does not need.
+(function () {
+  'use strict';
+
+  var handlers = window.webkit && window.webkit.messageHandlers;
+  var device = handlers && handlers.phoneboxDevice;
+  if (!device) return;
+
+  window.Android = {
+    haptic: function () { device.postMessage({ call: 'haptic' }); },
+    buzz: function (_key, pattern) { device.postMessage({ call: 'buzz', pattern: String(pattern || '') }); },
+    battery: function () { return window.__phoneboxBattery || '{"level":-1,"plugged":false}'; },
+    setBrightness: function (_key, value) { device.postMessage({ call: 'brightness', value: Number(value) }); }
+  };
+  // A finger down readies the Taptic Engine, so the haptic of the tap it may become plays without delay.
+  window.addEventListener('touchstart', function () { device.postMessage({ call: 'prepare' }); }, { capture: true, passive: true });
+})();
+
+// Pages two or more away from the shown one get `pb-far`, which iOSTheme.css keeps from being drawn. main.js already
+// updates only the shown page and its neighbours; the other pages still kept their layers, which on an iPhone made
+// the panel's web process one of the largest on the phone.
+(function () {
+  'use strict';
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var pager = document.getElementById('pager');
+    if (!pager) return;
+    var shown = -1;
+    function mark(rebuilt) {
+      var page = Math.round(pager.scrollLeft / (pager.clientWidth || window.innerWidth));
+      if (page === shown && !rebuilt) return;
+      shown = page;
+      pager.querySelectorAll(':scope > .page').forEach(function (el, i) {
+        el.classList.toggle('pb-far', Math.abs(i - page) > 1);
+      });
+    }
+    pager.addEventListener('scroll', function () { mark(false); }, { passive: true });
+    new MutationObserver(function () { mark(true); }).observe(pager, { childList: true });
+    mark(true);
+  });
+})();

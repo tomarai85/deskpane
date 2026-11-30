@@ -1,0 +1,65 @@
+/* The panel as an iPhone shows it, added by the iOS shell after the panel's own styles: iOS 26 glass cards and
+   sentence-case labels in the system font, where the Android panel uses spaced capitals. Only the labels and the
+   card surface change; layout, sizes and colours stay the panel's. A widget style chosen in the agent's
+   appearance settings (flat, borderless) still wins over the card surface. */
+
+:root {
+  --line: rgba(255, 255, 255, 0.13);
+}
+
+/* Not the widgets that draw their own cards (quotas, processes, shortcuts): they stay frameless. */
+.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts) {
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035) 45%, rgba(255, 255, 255, 0.05));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.25);
+  border-radius: clamp(14px, 9cqmin, 26px);
+}
+
+.w-title,
+.s-label,
+.g-label {
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+}
+
+.w-title,
+.s-label {
+  font-size: 13px;
+}
+
+.t-label {
+  letter-spacing: 0.02em;
+  font-weight: 600;
+  font-size: clamp(10px, 12cqh, 13px);
+}
+
+/* A quota ring's name ("Claude · 5-hour session") takes two lines rather than losing its end. Every quota ring keeps
+   room for two, so rings side by side stay level. */
+.g-label {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+  font-size: clamp(10px, 6.4cqh, 13px);
+}
+
+.w-quotaring .g-label {
+  min-height: 2.3em;
+}
+
+.cmd-o {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+/* A page two or more away from the shown one (PanelShim.js marks it) is not drawn until the pager nears it. */
+#pager > .page.pb-far {
+  content-visibility: hidden;
+}
+
+/* The page dots sit above the home indicator, and the pages end above the dots as before. */
+#dots:not(.pagebar) {
+  bottom: env(safe-area-inset-bottom);
+}
+
+.page {
+  padding-bottom: calc(17px + env(safe-area-inset-bottom));
+}

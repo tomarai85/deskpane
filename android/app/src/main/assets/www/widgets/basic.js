@@ -319,11 +319,19 @@ W.stat = {
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
     if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
+    // GPU load is a sample of a moment, which jumps between frames; the tile shows the mean of the last 10 s
+    let recent = [];
     return {
       update() {
         const s = D.state;
         if (!s) return;
-        const [v, u] = metricText(m, s);
+        let [v, u] = metricText(m, s);
+        if (m === METRICS.gpu && m.val(s) != null) {
+          const at = s.ts ?? Date.now();
+          if (recent.at(-1)?.[0] !== at) recent.push([at, m.val(s)]);
+          recent = recent.filter(([t]) => t > at - 10_000 && t <= at);
+          v = String(Math.round(recent.reduce((sum, [, load]) => sum + load, 0) / recent.length));
+        }
         val.textContent = v;
         unit.textContent = u;
         const pctVal = m.pct?.(s);
@@ -510,7 +518,7 @@ W.quotas = {
     const renderOverviewCard = (ov, flexVal) => {
       const card = h('div', 'q-card q-overview-card');
       card.style.setProperty('--q', '#f97316');
-      card.style.flex = flexVal;
+      card.style.flexGrow = flexVal;
       const days = ov.windowDays || 30;
       const age = ov.updatedAt ? Math.max(0, Date.now() - ov.updatedAt) : null;
       const updStr = age != null ? `checked ${age < 60_000 ? 'just now' : fmtDur(age) + ' ago'}` : '';
@@ -548,11 +556,12 @@ W.quotas = {
       if (!D.quotas) return;
       const want = getProviders();
       const list = getItems();
+      const ps = getPageSize();
+      const needsPaging = isRotateEnabled() && ps > 0 && list.length > ps;
+      grid.classList.toggle('paged', needsPaging);
       grid.replaceChildren();
       if (!list.length) { grid.appendChild(h('div', 'empty', want.length ? tp('Quota data is unavailable for the selected providers') : tp('No quota providers enabled'))); return; }
 
-      const ps = getPageSize();
-      const needsPaging = isRotateEnabled() && ps > 0 && list.length > ps;
       if (offset >= list.length) offset = 0;
 
       let visible = list;
@@ -565,13 +574,13 @@ W.quotas = {
 
       for (const p of visible) {
         if (p.isOverview) {
-          grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1 1 0' : '1.5'));
+          grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1' : '1.5'));
           continue;
         }
         const st = Q_STYLE[p.id.split('@')[0]] || { color: '#94a3b8', logo: '●' };
         const card = h('div', 'q-card' + (p.limits.length >= 4 ? ' q-card-compact' : ''));
         card.style.setProperty('--q', st.color);
-        card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
+        card.style.flexGrow = needsPaging && ps === 2 ? '1' : String(Math.max(1, p.limits.length) + 0.3);
         card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.plan),
           p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
         const compact = p.limits.length >= 4;
@@ -841,7 +850,22 @@ W.sessions = {
       close.focus();
       document.addEventListener('keydown', onKey);
     };
+    const rows = new Map(); // session id -> { row, its changing parts, the session it shows }
+    const set = (el, key, value) => { if (el[key] !== value) el[key] = value; };
+    // Whole rows only: the list ends after the last row that fits the card, and scrolls a row at a time (.s-list snaps).
+    // The list may use half of the card's bottom padding, so a row that misses the content box by a pixel (193 px
+    // for 194 on a 390 px wide phone) is shown instead of leaving a row-sized gap.
+    const fitRows = () => {
+      const cs = getComputedStyle(list), row = parseFloat(cs.gridAutoRows), gap = parseFloat(cs.rowGap);
+      const spare = parseFloat(getComputedStyle(box).paddingBottom) / 2;
+      list.style.marginBottom = -spare + 'px';
+      const room = box.clientHeight - list.offsetTop - spare;
+      list.style.maxHeight = Math.max(row, Math.floor((room + gap) / (row + gap)) * (row + gap) - gap) + 'px';
+    };
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fitRows) : null;
+    watch?.observe(box);
     return {
+      destroy() { watch?.disconnect(); },
       update() {
         const sessions = D.work?.sessions;
         if (!sessions) return;
@@ -850,7 +874,7 @@ W.sessions = {
         // the statuses that mean a turn is over count together as finished; unknown gets its own
         // fragment so a list of rows never reads as "no open sessions"
         const done = (counts.completed || 0) + (counts.failed || 0) + (counts.stopped || 0);
-        sum.textContent = [
+        set(sum, 'textContent', [
           counts.busy + counts.shell ? tpv('{n} working', { n: counts.busy + counts.shell }) : '',
           counts.waiting ? tpv('{n} waiting', { n: counts.waiting }) : '',
           counts.idle ? tpv('{n} idle', { n: counts.idle }) : '',
@@ -859,25 +883,38 @@ W.sessions = {
         ].filter(Boolean).join(' · ')
           // rows that are all terminal or unknown are still sessions: the headline
           // names them instead of contradicting the list with "no open sessions"
-          || (sessions.length ? tpv('{n} sessions', { n: sessions.length }) : t('w.noOpenSessions'));
+          || (sessions.length ? tpv('{n} sessions', { n: sessions.length }) : t('w.noOpenSessions')));
         const sorted = [...sessions].sort((a, b) => (S_ORDER[a.status] ?? 9) - (S_ORDER[b.status] ?? 9) || b.since - a.since);
-        const rows = sorted.length ? sorted.map((s) => {
+        if (!sorted.length) { rows.clear(); list.replaceChildren(h('div', 'empty', t('w.noAiSessions'))); return; }
+        // each session keeps its row, so a tap that spans an update still lands on it
+        list.querySelector(':scope > .empty')?.remove();
+        const keep = new Set(sorted.map((s) => s.id));
+        for (const [id, r] of rows) if (!keep.has(id)) { r.row.remove(); rows.delete(id); }
+        sorted.forEach((s, i) => {
+          let r = rows.get(s.id);
+          if (!r) {
+            r = { tl: h('span'), nm: h('span', 'nm'), meta: h('span', 'sess-meta'), ds: h('span', 'ds'), badge: h('span', 'stale-badge', tp('stale')) };
+            r.row = h('button', null, h('span', 'st'), r.tl, h('span', 'sess-main', r.nm, r.meta), r.ds);
+            r.row.type = 'button';
+            r.row.addEventListener('click', () => openDetails(r.s));
+            rows.set(s.id, r);
+          }
+          r.s = s;
           // a stale row is one the agent itself judged not recent (WorkBuddy's flag, judged on the
           // computer's clock — the phone never compares its own clock to the computer's): it dims
           // and gets the badge, because the dot it shows is only as fresh as the feed. Other tools
           // (Claude, Codex…) send no such flag and never go stale — a since that records the last
           // status change grows on its own while a busy session keeps working.
           const stale = s.tool === 'workbuddy' && s.recent === false;
-          const row = h('button', 'sess ' + s.status + (stale ? ' stale' : ''),
-            h('span', 'st'), h('span', 'tl ' + s.tool, toolIcon(s.tool)),
-            h('span', 'sess-main', h('span', 'nm', titleOf(s)), h('span', 'sess-meta', [folderOf(s), [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s)].filter(Boolean).join(' · '))),
-            h('span', 'ds', shortDur(Date.now() - s.since)),
-            stale ? h('span', 'stale-badge', tp('stale')) : null);
-          row.type = 'button';
-          row.addEventListener('click', () => openDetails(s));
-          return row;
-        }) : [h('div', 'empty', t('w.noAiSessions'))];
-        list.replaceChildren(...rows);
+          set(r.row, 'className', 'sess ' + s.status + (stale ? ' stale' : ''));
+          set(r.tl, 'className', 'tl ' + s.tool);
+          set(r.tl, 'textContent', toolIcon(s.tool));
+          set(r.nm, 'textContent', titleOf(s));
+          set(r.meta, 'textContent', [folderOf(s), [s.model, s.effort].filter(Boolean).join(' · ') || statusText(s)].filter(Boolean).join(' · '));
+          set(r.ds, 'textContent', shortDur(Date.now() - s.since));
+          if (stale !== r.badge.isConnected) stale ? r.row.append(r.badge) : r.badge.remove();
+          if (list.children[i] !== r.row) list.insertBefore(r.row, list.children[i] || null);
+        });
       },
     };
   },
@@ -1741,10 +1778,12 @@ W.command = {
         const short = text.length <= 14 && !text.includes('\n');
         out.classList.toggle('big', short);
         box.classList.toggle('bad', res.ok === false);
-      } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; }
+        if (!res.running) box.classList.remove('busy');
+      } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; box.classList.remove('busy'); }
       busy = false;
     };
-    box.addEventListener('click', () => { haptic(); last = Date.now(); load(true).then(() => setTimeout(() => load(false), 1500)); });
+    // a tap reruns the command: the card shows it is busy until the run's output arrives
+    box.addEventListener('click', () => { haptic(); last = Date.now(); box.classList.add('busy'); load(true).then(() => setTimeout(() => load(false), 1500)); });
     return {
       update() {
         if (res?.at) foot.textContent = (res.running ? 'refreshing · ' : '') + ago(res.at) + (res.durationMs ? ` · ${Math.round(res.durationMs)} ms` : '');

@@ -50,3 +50,15 @@ extension View {
         }
     }
 }
+
+extension View {
+    /// The home indicator and other system overlays hidden on iOS 16+; shown as usual on iOS 15.
+    @ViewBuilder
+    func compatHiddenSystemOverlays() -> some View {
+        if #available(iOS 16, *) {
+            persistentSystemOverlays(.hidden)
+        } else {
+            self
+        }
+    }
+}

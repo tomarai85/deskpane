@@ -36,6 +36,7 @@ struct PanelView: UIViewRepresentable {
         private let schemeHandler: PanelSchemeHandler
         private let proxyHandler: PanelProxyHandler
         private let bridgeKey: String
+        private let device = DeviceBridge()
         private var webView: WKWebView?
         private var loaded = false
         private var resumeObserver: NSObjectProtocol?
@@ -81,6 +82,9 @@ struct PanelView: UIViewRepresentable {
                 forMainFrameOnly: true
             ))
             controller.addScriptMessageHandler(proxyHandler, contentWorld: .page, name: PanelProxyHandler.messageName)
+            controller.addUserScript(WKUserScript(source: DeviceBridge.batteryScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            controller.add(device, name: DeviceBridge.messageName)
+            controller.addUserScript(WKUserScript(source: Self.themeScript(), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 
             let webView = WKWebView(frame: .zero, configuration: configuration)
             webView.navigationDelegate = self
@@ -94,6 +98,7 @@ struct PanelView: UIViewRepresentable {
             webView.allowsLinkPreview = false
 
             self.webView = webView
+            device.webView = webView
             usb.start()
             load(webView)
             return webView
@@ -113,6 +118,7 @@ struct PanelView: UIViewRepresentable {
             client.invalidate()
             webView?.stopLoading()
             webView?.configuration.userContentController.removeScriptMessageHandler(forName: PanelProxyHandler.messageName)
+            webView?.configuration.userContentController.removeScriptMessageHandler(forName: DeviceBridge.messageName)
             webView?.navigationDelegate = nil
             webView?.uiDelegate = nil
             webView = nil
@@ -128,6 +134,15 @@ struct PanelView: UIViewRepresentable {
             }
             let quotedKey = bridgeKey.replacingOccurrences(of: "'", with: "")
             return "window.__phoneboxBridgeKey = '\(quotedKey)';\n" + source
+        }
+
+        /// Adds iOSTheme.css after the panel's own styles.
+        private static func themeScript() -> String {
+            guard let url = Bundle.main.url(forResource: "iOSTheme", withExtension: "css"),
+                  let css = try? String(contentsOf: url, encoding: .utf8),
+                  let data = try? JSONSerialization.data(withJSONObject: [css]),
+                  let array = String(data: data, encoding: .utf8) else { return "" }
+            return "(function(){var s=document.createElement('style');s.id='phonebox-ios-theme';s.textContent=\(array)[0];document.head.appendChild(s);})();"
         }
 
         private static func languagesJSON() -> String {
@@ -158,6 +173,12 @@ struct PanelView: UIViewRepresentable {
                 UIApplication.shared.open(url)
             }
             decisionHandler(.cancel)
+        }
+
+        /// iOS ends the panel's web process under memory pressure, which leaves the view blank: load the panel again.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            loaded = false
+            load(webView)
         }
 
         func webView(

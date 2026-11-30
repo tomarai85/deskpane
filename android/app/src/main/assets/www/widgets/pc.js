@@ -1885,9 +1885,9 @@ W.topprocs = {
         const pc = D.state?.pc;
         if (byMem && pc?.ramTotalGb) {
           const pct = Math.round((pc.ramUsedGb / pc.ramTotalGb) * 100);
-          title.replaceChildren(en('Top memory'), ` (${pct}% · ${Math.round(pc.ramUsedGb)}/${Math.round(pc.ramTotalGb)} GB)`);
+          title.replaceChildren(h('span', null, en('Top memory'), ` (${pct}% · ${Math.round(pc.ramUsedGb)}/${Math.round(pc.ramTotalGb)} GB)`));
         } else if (!byMem && pc?.cpu != null) {
-          title.replaceChildren(en('Top CPU'), ` (${Math.round(pc.cpu)}%)`);
+          title.replaceChildren(h('span', null, en('Top CPU'), ` (${Math.round(pc.cpu)}%)`));
         }
         const data = D.procs;
         if (!data?.groups?.length) { rowMap.clear(); list.replaceChildren(h('div', 'empty', t('w.measuring'))); return; }
