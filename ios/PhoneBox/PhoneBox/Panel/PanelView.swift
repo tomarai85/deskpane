@@ -36,6 +36,7 @@ struct PanelView: UIViewRepresentable {
         private let schemeHandler: PanelSchemeHandler
         private let proxyHandler: PanelProxyHandler
         private let bridgeKey: String
+        private let device = DeviceBridge()
         private var webView: WKWebView?
         private var loaded = false
         private var resumeObserver: NSObjectProtocol?
@@ -81,6 +82,8 @@ struct PanelView: UIViewRepresentable {
                 forMainFrameOnly: true
             ))
             controller.addScriptMessageHandler(proxyHandler, contentWorld: .page, name: PanelProxyHandler.messageName)
+            controller.addUserScript(WKUserScript(source: DeviceBridge.batteryScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            controller.add(device, name: DeviceBridge.messageName)
 
             let webView = WKWebView(frame: .zero, configuration: configuration)
             webView.navigationDelegate = self
@@ -94,6 +97,7 @@ struct PanelView: UIViewRepresentable {
             webView.allowsLinkPreview = false
 
             self.webView = webView
+            device.webView = webView
             usb.start()
             load(webView)
             return webView
@@ -113,6 +117,7 @@ struct PanelView: UIViewRepresentable {
             client.invalidate()
             webView?.stopLoading()
             webView?.configuration.userContentController.removeScriptMessageHandler(forName: PanelProxyHandler.messageName)
+            webView?.configuration.userContentController.removeScriptMessageHandler(forName: DeviceBridge.messageName)
             webView?.navigationDelegate = nil
             webView?.uiDelegate = nil
             webView = nil

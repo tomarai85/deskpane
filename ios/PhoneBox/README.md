@@ -146,6 +146,11 @@ for each attached USB device when the pool has room, and favors the last working
   keeps query strings and methods, and returns the agent's status, content type and body unchanged. Only
   `GET` and `POST` are forwarded; redirects are treated as errors, like on Android.
 - The token and certificate pin exist only in native code. The WebView never receives either.
+- `PanelShim.js` also gives the panel the part of the Android bridge (`window.Android`) an iPhone can:
+  `haptic` (a light tap), `buzz` (the vibration pattern the panel plays when a session starts waiting or
+  finishes, played on the Taptic Engine), `battery` (this iPhone's level and charging state) and
+  `setBrightness` (night dimming; the phone's own brightness returns when the app leaves the foreground or the
+  computer is forgotten). `DeviceBridge.swift` is the native side.
 
 ## Security notes
 
@@ -182,10 +187,10 @@ for each attached USB device when the pool has room, and favors the last working
   options sheet shows the real USB state.
 - **No live event stream.** The panel falls back to polling (`/agent/api/state`), so updates are slower than
   the Android stream, and features that rely on the stream (some spectrums, push events) update less often.
-- **Android-only bridge features are absent, not emulated:** light/proximity sensors, screen brightness,
-  the phone's own battery, dictation, haptics, notification buzz, volume-key page flipping, screen pinning,
-  home-screen role, forced orientation, Wake-on-LAN, the trackpad and switching computers. The panel loads and
-  works without `window.Android`; those widgets show their unavailable state.
+- **The other Android bridge features are absent, not emulated:** light/proximity sensors, dictation,
+  volume-key page flipping, screen pinning, home-screen role, forced orientation, Wake-on-LAN, the trackpad and
+  switching computers from the panel. main.js offers the panel only the bridge methods the shim defines, so those
+  widgets show their unavailable state.
 - **On iOS 15 widgets don't scale fully.** Safari 15 has no container queries or container units (they came in
   Safari 16), so, as on an Android WebView older than Chrome 105, small widgets keep details they would hide and
   some sizes don't follow the widget. The panel itself runs: keep its code free of syntax Safari 15 rejects, such
@@ -213,8 +218,8 @@ ios/PhoneBox/
     ├── Pairing/                claim flow, Keychain-backed store, QR scanner
     ├── Networking/             pinned URLSession, agent client, device headers
     ├── USB/                    loopback USB relay (nonce-authenticated pipes)
-    ├── Panel/                  scheme handler, fetch bridge, WKWebView host
-    └── Resources/PanelShim.js  routes /agent fetches to native code
+    ├── Panel/                  scheme handler, fetch bridge, phone bridge, WKWebView host
+    └── Resources/PanelShim.js  routes /agent fetches to native code; the phone bridge
 ```
 
 The computer side lives in the agent: `agent/PhoneBox.Agent/IosUsbBridge.cs` speaks usbmuxd directly and
