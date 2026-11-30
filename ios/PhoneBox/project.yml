@@ -19,7 +19,10 @@ targets:
       - path: PhoneBox
         excludes:
           - "Resources/PanelShim.js"
+          - "Resources/iOSTheme.css"
       - path: PhoneBox/Resources/PanelShim.js
+        buildPhase: resources
+      - path: PhoneBox/Resources/iOSTheme.css
         buildPhase: resources
     dependencies:
       - package: PhoneBoxKit

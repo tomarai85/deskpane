@@ -84,6 +84,7 @@ struct PanelView: UIViewRepresentable {
             controller.addScriptMessageHandler(proxyHandler, contentWorld: .page, name: PanelProxyHandler.messageName)
             controller.addUserScript(WKUserScript(source: DeviceBridge.batteryScript(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
             controller.add(device, name: DeviceBridge.messageName)
+            controller.addUserScript(WKUserScript(source: Self.themeScript(), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
 
             let webView = WKWebView(frame: .zero, configuration: configuration)
             webView.navigationDelegate = self
@@ -133,6 +134,15 @@ struct PanelView: UIViewRepresentable {
             }
             let quotedKey = bridgeKey.replacingOccurrences(of: "'", with: "")
             return "window.__phoneboxBridgeKey = '\(quotedKey)';\n" + source
+        }
+
+        /// Adds iOSTheme.css after the panel's own styles.
+        private static func themeScript() -> String {
+            guard let url = Bundle.main.url(forResource: "iOSTheme", withExtension: "css"),
+                  let css = try? String(contentsOf: url, encoding: .utf8),
+                  let data = try? JSONSerialization.data(withJSONObject: [css]),
+                  let array = String(data: data, encoding: .utf8) else { return "" }
+            return "(function(){var s=document.createElement('style');s.id='phonebox-ios-theme';s.textContent=\(array)[0];document.head.appendChild(s);})();"
         }
 
         private static func languagesJSON() -> String {

@@ -151,6 +151,9 @@ for each attached USB device when the pool has room, and favors the last working
   finishes, played on the Taptic Engine), `battery` (this iPhone's level and charging state) and
   `setBrightness` (night dimming; the phone's own brightness returns when the app leaves the foreground or the
   computer is forgotten). `DeviceBridge.swift` is the native side.
+- `iOSTheme.css` is added after the panel's own styles: glass cards and sentence-case labels in the system
+  font. Quota-ring names wrap to a second line instead of being cut off. A widget surface chosen in the agent's
+  appearance settings still wins.
 
 ## Security notes
 
@@ -219,7 +222,9 @@ ios/PhoneBox/
     ├── Networking/             pinned URLSession, agent client, device headers
     ├── USB/                    loopback USB relay (nonce-authenticated pipes)
     ├── Panel/                  scheme handler, fetch bridge, phone bridge, WKWebView host
-    └── Resources/PanelShim.js  routes /agent fetches to native code; the phone bridge
+    └── Resources/
+        ├── PanelShim.js        routes /agent fetches to native code; the phone bridge
+        └── iOSTheme.css        the panel's iOS look
 ```
 
 The computer side lives in the agent: `agent/PhoneBox.Agent/IosUsbBridge.cs` speaks usbmuxd directly and
