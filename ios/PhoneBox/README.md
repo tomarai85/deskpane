@@ -98,8 +98,10 @@ iOS asks for **Local Network** access the first time; allow it, or every request
 Tailscale addresses (100.64/10) and LAN addresses (10/8, 172.16/12, 192.168/16) are the only ones the app
 accepts from a pairing link.
 
-The panel's options button (top-right `⋯`) shows the paired computer, its fingerprint and check code, the
-USB state, and offers **Forget this computer**, which deletes the Keychain item.
+The panel fills the screen. Its one native control is a round glass `⋯` (Liquid Glass on iOS 26, a material
+before) in the strip the notch keeps free: beside the notch in portrait, at the bottom of the right edge in
+landscape. It shows the paired computer, its fingerprint and check code, the USB state, and offers **Forget this
+computer**, which deletes the Keychain item.
 
 The pairing screens use compact-width spacing on iPhones and scroll vertically on shorter displays such as the
 iPhone 8's 375 × 667 point screen.

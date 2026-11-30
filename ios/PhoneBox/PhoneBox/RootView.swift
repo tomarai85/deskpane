@@ -27,39 +27,40 @@ private final class USBStatus: ObservableObject {
     @Published var isConnected = false
 }
 
-/// The panel shares the screen with a toolbar for the paired computers: details, switching, pairing and Forget.
-/// The toolbar and its sheets stay put while the panel under them is built again, so a switch of computers never
-/// closes the options sheet or loses a pairing link being entered there.
+/// The panel fills the screen, under one round control for the paired computers: details, switching, pairing and
+/// Forget. The control and its sheets stay put while the panel under them is built again, so a switch of computers
+/// never closes the options sheet or loses a pairing link being entered there.
 private struct PanelScreen: View {
     let computer: PairedComputer
     @EnvironmentObject private var pairing: PairingStore
     @State private var showingOptions = false
     @StateObject private var usbStatus = USBStatus()
 
+    /// The notch keeps a strip free (the top in portrait, a side in landscape, where the panel's CSS pads its
+    /// widgets by `env(safe-area-inset-left/right)`), and the control sits there, over no widget.
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Spacer(minLength: 0)
-                Button {
-                    showingOptions = true
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                        .font(.system(size: 19))
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel("Paired computers")
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            let size = CGSize(
+                width: proxy.size.width + insets.leading + insets.trailing,
+                height: proxy.size.height + insets.top + insets.bottom
+            )
+            ZStack(alignment: .topLeading) {
+                Color.black
+                // A new identity builds the panel again with a fresh client and USB link: switching computers (a
+                // page with that computer's layout), pairing or forgetting one (the others to ask), pairing the same
+                // computer again (new addresses or token), or a new pick (the computer to go back to, even when the
+                // pick is the computer already on screen). An outstanding probe or pick check of the old client is
+                // discarded.
+                PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus)
+                    .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
+                    .padding(.top, insets.top)
+                optionsButton
+                    .position(Self.optionsCenter(in: size, insets: insets))
             }
-            .padding(.horizontal, 4)
-            .background(.bar)
-            // A new identity builds the panel again with a fresh client and USB link: switching computers (a page with
-            // that computer's layout), pairing or forgetting one (the others to ask), pairing the same computer again
-            // (new addresses or token), or a new pick (the computer to go back to, even when the pick is the computer
-            // already on screen). An outstanding probe or pick check of the old client is discarded.
-            PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus)
-                .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .ignoresSafeArea()
         }
+        .compatHiddenSystemOverlays()
         .onAppear(perform: keepAwakeWhileCharging)
         .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in keepAwakeWhileCharging() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in keepAwakeWhileCharging() }
@@ -68,6 +69,36 @@ private struct PanelScreen: View {
             ComputerOptionsView(computer: computer, usb: usbStatus)
                 .environmentObject(pairing)
         }
+    }
+
+    private static let optionsSize: CGFloat = 34
+
+    /// The top strip beside the notch in portrait, the trailing strip's bottom in landscape, else the bottom
+    /// trailing corner.
+    private static func optionsCenter(in size: CGSize, insets: EdgeInsets) -> CGPoint {
+        let half = optionsSize / 2
+        if insets.top >= optionsSize + 6 {
+            return CGPoint(x: size.width - insets.trailing - 14 - half, y: insets.top / 2)
+        }
+        if insets.trailing >= optionsSize + 6 {
+            return CGPoint(x: size.width - insets.trailing / 2, y: size.height - max(insets.bottom, 8) - half)
+        }
+        return CGPoint(x: size.width - 10 - half, y: size.height - max(insets.bottom, 8) - half)
+    }
+
+    private var optionsButton: some View {
+        Button {
+            showingOptions = true
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white.opacity(0.75))
+                .frame(width: Self.optionsSize, height: Self.optionsSize)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .modifier(GlassCircle())
+        .accessibilityLabel("Paired computers")
     }
 
     /// A phone on the desk charger keeps the panel lit, as the Android app does with standby off; off the charger,
@@ -196,6 +227,17 @@ private struct ComputerOptionsView: View {
         .sheet(isPresented: $addingComputer) {
             UnpairedView(addingAnother: true) { addingComputer = false }
                 .environmentObject(pairing)
+        }
+    }
+}
+
+/// iOS 26's Liquid Glass behind a round control; a material on earlier systems.
+private struct GlassCircle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.glassEffect(.regular.interactive(), in: Circle())
+        } else {
+            content.background(.ultraThinMaterial, in: Circle())
         }
     }
 }
