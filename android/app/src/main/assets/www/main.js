@@ -1185,7 +1185,7 @@ export function prRow(p, mine) {
   } else {
     row.appendChild(h('span', 'ci none', '◇'));
   }
-  row.append(h('span', 'rp', `${p.repo.split('/')[1]}#${p.number}`), h('span', 'tt', p.title));
+  row.append(h('span', 'rp', h('span', null, p.repo.split('/')[1]), `#${p.number}`), h('span', 'tt', p.title));
   if (mine && (p.review === 'APPROVED' || p.review === 'CHANGES_REQUESTED'))
     row.appendChild(h('span', 'rv ' + p.review, p.review === 'APPROVED' ? 'approved' : 'changes'));
   // a tap opens the pull request on the phone; only the app can (a browser panel has no bridge), and the address is

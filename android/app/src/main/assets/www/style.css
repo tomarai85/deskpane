@@ -699,7 +699,8 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .gh-pr .ci.FAILURE, .gh-pr .ci.ERROR { color: #f87171; }
 .gh-pr .ci.PENDING, .gh-pr .ci.EXPECTED { color: #fbbf24; }
 .gh-pr .ci.none { color: var(--dim); }
-.gh-pr .rp { color: var(--muted); white-space: nowrap; flex: 0 0 auto; max-width: 42%; overflow: hidden; text-overflow: ellipsis; }
+.gh-pr .rp { display: flex; color: var(--muted); white-space: nowrap; flex: 0 0 auto; max-width: 42%; overflow: hidden; }
+.gh-pr .rp > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; } /* a long repo name gives way; its PR number stays */
 .gh-pr .tt { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gh-pr .rv { font-size: 10px; padding: 1px 5px; border-radius: 5px; flex: 0 0 auto; }
 .gh-pr .rv.APPROVED { background: rgba(74, 222, 128, .15); color: #86efac; }
