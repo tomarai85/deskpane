@@ -153,3 +153,27 @@
   // A finger down readies the Taptic Engine, so the haptic of the tap it may become plays without delay.
   window.addEventListener('touchstart', function () { device.postMessage({ call: 'prepare' }); }, { capture: true, passive: true });
 })();
+
+// Pages two or more away from the shown one get `pb-far`, which iOSTheme.css keeps from being drawn. main.js already
+// updates only the shown page and its neighbours; the other pages still kept their layers, which on an iPhone made
+// the panel's web process one of the largest on the phone.
+(function () {
+  'use strict';
+
+  document.addEventListener('DOMContentLoaded', function () {
+    var pager = document.getElementById('pager');
+    if (!pager) return;
+    var shown = -1;
+    function mark(rebuilt) {
+      var page = Math.round(pager.scrollLeft / (pager.clientWidth || window.innerWidth));
+      if (page === shown && !rebuilt) return;
+      shown = page;
+      pager.querySelectorAll(':scope > .page').forEach(function (el, i) {
+        el.classList.toggle('pb-far', Math.abs(i - page) > 1);
+      });
+    }
+    pager.addEventListener('scroll', function () { mark(false); }, { passive: true });
+    new MutationObserver(function () { mark(true); }).observe(pager, { childList: true });
+    mark(true);
+  });
+})();

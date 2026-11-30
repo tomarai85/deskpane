@@ -154,6 +154,11 @@ for each attached USB device when the pool has room, and favors the last working
 - `iOSTheme.css` is added after the panel's own styles: glass cards and sentence-case labels in the system
   font. Quota-ring names wrap to a second line instead of being cut off. A widget surface chosen in the agent's
   appearance settings still wins.
+- Only the shown page and its neighbours are drawn, the same pages `main.js` updates. `PanelShim.js` marks each
+  page two or more away with `pb-far`, and `iOSTheme.css` gives it `content-visibility: hidden`. Drawing every
+  page had made the panel's web process one of the largest on the phone.
+- When iOS ends the panel's web process, as it does under memory pressure, `PanelView` loads the panel again
+  instead of leaving the screen blank.
 
 ## Security notes
 
@@ -223,7 +228,7 @@ ios/PhoneBox/
     ├── USB/                    loopback USB relay (nonce-authenticated pipes)
     ├── Panel/                  scheme handler, fetch bridge, phone bridge, WKWebView host
     └── Resources/
-        ├── PanelShim.js        routes /agent fetches to native code; the phone bridge
+        ├── PanelShim.js        routes /agent fetches to native code; the phone bridge; far pages
         └── iOSTheme.css        the panel's iOS look
 ```
 

@@ -50,6 +50,11 @@
   font-family: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
+/* A page two or more away from the shown one (PanelShim.js marks it) is not drawn until the pager nears it. */
+#pager > .page.pb-far {
+  content-visibility: hidden;
+}
+
 /* The page dots sit above the home indicator, and the pages end above the dots as before. */
 #dots:not(.pagebar) {
   bottom: env(safe-area-inset-bottom);

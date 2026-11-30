@@ -175,6 +175,12 @@ struct PanelView: UIViewRepresentable {
             decisionHandler(.cancel)
         }
 
+        /// iOS ends the panel's web process under memory pressure, which leaves the view blank: load the panel again.
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            loaded = false
+            load(webView)
+        }
+
         func webView(
             _ webView: WKWebView,
             createWebViewWith configuration: WKWebViewConfiguration,
