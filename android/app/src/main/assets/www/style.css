@@ -297,6 +297,7 @@ body.night #wake { z-index: 31; }
 #wake[hidden] { display: none; }
 #wake button { min-height: 44px; padding: 0 18px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .2); background: rgba(255, 255, 255, .1); color: var(--text); font-size: 14px; font-weight: 600; }
 #wake button:disabled { opacity: .6; }
+#wake button:active { transform: scale(.96); }
 /* opaque backing: the note is the one message that says what to check, and it can sit over the media widget's own text */
 #wake .note { font-size: 12px; color: var(--text); text-align: start; padding: 8px 12px; border-radius: 12px; background: rgba(24, 24, 28, .96); border: 1px solid rgba(255, 255, 255, .16); }
 #wake .note:empty { display: none; }
@@ -337,6 +338,7 @@ body.night #wake { z-index: 31; }
 }
 #navChip.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 #navChip button { display: flex; align-items: center; gap: 7px; padding: 5px 6px 5px 12px; font-size: 12.5px; min-width: 0; }
+#navChip button:active { transform: scale(.92); }
 #navChip b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #navChip small { color: var(--muted); white-space: nowrap; }
 #ncX { padding: 5px 12px 5px 6px !important; color: var(--muted); }
@@ -628,6 +630,7 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .s-list { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); grid-auto-rows: 44px; gap: 6px 8px; overflow-y: auto; align-content: start; scroll-snap-type: y mandatory; }
 .sess { scroll-snap-align: start; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; min-width: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .sess:focus-visible { outline: 2px solid var(--accent); }
+.sess:active { background: rgba(255, 255, 255, .12); }
 .sess .st { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--dim); }
 .sess.busy .st { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
 .sess.shell .st { background: #60a5fa; box-shadow: 0 0 6px #60a5fa; }
@@ -668,6 +671,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .session-panel-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 6px 0; background: #1b1f26; color: var(--muted); font-size: 12px; }
 .session-panel h2 { margin: 6px 0 14px; font-size: 20px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .session-close { border: 0; background: transparent; color: var(--text); font-size: 20px; padding: 2px 8px; cursor: pointer; }
+.session-close:active { transform: scale(.85); }
 .session-detail-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12px; }
 .session-detail-row span { color: var(--muted); }
 .session-detail-row strong { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
@@ -691,6 +695,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .conv-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .conv-text.clamp { display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
 .conv-toggle { width: 100%; margin-top: 4px; padding: 9px; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.conv-toggle:active { background: rgba(255, 255, 255, .1); }
 .gh-bell { font-size: 11.5px; padding: 2px 8px; border-radius: 8px; background: rgba(255, 255, 255, .08); white-space: nowrap; }
 .gh-sec { display: flex; justify-content: space-between; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 3px 0; font-weight: 600; }
 .gh-sec b { color: var(--text); }
@@ -719,6 +724,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .seg { display: flex; background: rgba(255, 255, 255, .06); border-radius: 10px; padding: 3px; }
 .seg button { font-size: 12px; font-weight: 600; padding: 5px 14px; border-radius: 8px; color: var(--muted); }
 .seg button.on { background: rgba(255, 255, 255, .14); color: var(--text); }
+.seg button:not(.on):active { background: rgba(255, 255, 255, .08); color: var(--text); }
 .p-grid { flex: 1; display: grid; gap: 7px 10px; min-height: 0; }
 .proc { position: relative; overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); min-width: 0; }
 .proc:active { background: var(--card-hi); }
@@ -750,6 +756,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .ps-btn.danger { background: rgba(239, 68, 68, .18); color: #fca5a5; }
 .ps-btn.armed { background: var(--err); color: #fff; }
 .ps-btn:disabled { opacity: .35; }
+.ps-btn:active { transform: scale(.94); }
 /* lists scroll up and down; a sideways swipe on them goes on to the pager and turns the page (#445) */
 .ps-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; touch-action: pan-x pan-y; }
 .pi { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 11px; background: rgba(255, 255, 255, .04); min-height: 46px; }
@@ -941,6 +948,7 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .cmd-o.big { display: flex; align-items: center; white-space: nowrap; font: 300 min(42cqh, 14cqw)/1 Roboto, sans-serif; letter-spacing: -0.02em; color: var(--text); }
 .w-command.bad .cmd-o { color: #fca5a5; }
 .w-command.busy .cmd-o { opacity: .45; }
+.w-command:active { transform: scale(.97); }
 .cmd-f { font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-height: 70px) { .w-command .cmd-f { display: none; } }
 
@@ -1568,7 +1576,8 @@ html.beat-4 .w-onair.on .oa-sign { box-shadow: 0 0 34px rgba(239, 68, 68, .9); }
 /* ---------- top processes ---------- */
 .w-topprocs { padding: 9px 12px; display: flex; flex-direction: column; gap: 5px; }
 .tp-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 4px; }
-.tp-i { display: flex; align-items: center; gap: 8px; font-size: 12.5px; height: 20px; }
+.tp-i { display: flex; align-items: center; gap: 8px; font-size: 12.5px; height: 20px; border-radius: 6px; }
+.tp-i:active { background: rgba(255, 255, 255, .12); }
 .tp-i .p-ico { width: 18px; height: 18px; flex: 0 0 18px; font-size: 10px; border-radius: 5px; }
 .tp-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tp-i b { font-weight: 600; white-space: nowrap; }
