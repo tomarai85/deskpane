@@ -207,7 +207,6 @@ for each attached USB device when the pool has room, and favors the last working
 - The app is a foreground panel. iOS suspends it in the background; polling resumes when it is frontmost.
 - PhoneBox does not register the `phonebox://` URL scheme on iOS, so a pairing link opened from another app does
   not launch it. Pair by scanning the QR code or pasting the link inside the app.
-- No app icon asset catalog is included yet (the Simulator build uses the default icon).
 - There is no automatic update mechanism, App Store release or TestFlight build.
 - CI builds the Simulator app. A [manual test on an iPhone 16e](https://github.com/ersinkoc/phonebox/issues/604)
   confirmed pairing, panel rendering, and USB-to-Wi-Fi failover with a macOS agent.
@@ -229,7 +228,8 @@ ios/PhoneBox/
     ├── Panel/                  scheme handler, fetch bridge, phone bridge, WKWebView host
     └── Resources/
         ├── PanelShim.js        routes /agent fetches to native code; the phone bridge; far pages
-        └── iOSTheme.css        the panel's iOS look
+        ├── iOSTheme.css        the panel's iOS look
+        └── Assets.xcassets     app icon (light, dark, tinted)
 ```
 
 The computer side lives in the agent: `agent/PhoneBox.Agent/IosUsbBridge.cs` speaks usbmuxd directly and
