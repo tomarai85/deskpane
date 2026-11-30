@@ -8,7 +8,8 @@ struct AgentReply: Equatable {
 }
 
 /// Talks HTTPS to the paired computer. The Bearer token and the certificate pin live only here: the WebView
-/// never sees either. Hosts are tried in the order the pairing stored them.
+/// never sees either. Requests go to the address that answered last; while none has, every paired address is asked at
+/// once and the first to answer is used.
 ///
 /// Several paired computers (two machines, or Windows and macOS on one dual-boot PC, which run different agents with
 /// different certificates, often at the same address): `Failover` decides when to look at the others.
@@ -37,6 +38,11 @@ final class AgentClient {
     /// Counts answers from the computer on screen. A probe started before one of them is stale: the computer is back,
     /// so whatever the probe finds must not take its place.
     private var activeAnswers = 0
+    /// The Wi-Fi/Tailscale address of `computer` that answered last. Nil until one answers, after it fails, and after the
+    /// app comes back to the foreground, when the phone may be on another network.
+    private var workingHost: String?
+    /// The search for an answering address while `workingHost` is nil, shared by the requests that wait for it.
+    private var hostSearch: Task<String?, Never>?
 
     init(
         computer: PairedComputer,
@@ -66,56 +72,125 @@ final class AgentClient {
         return reply
     }
 
+    private enum Attempt {
+        case answered(AgentReply)
+        /// `resendable`: the request surely did not run on the computer, so it may go to another address.
+        case failed(resendable: Bool)
+    }
+
     /// `method` is GET or POST and `pathAndQuery` starts with "/" (checked by `request`).
     private func send(method upper: String, pathAndQuery: String, body: Data?, contentType: String?) async -> AgentReply? {
+        // The cable first. The relay at 127.0.0.1:8767 only listens while an authenticated USB pipe exists; otherwise
+        // the connection is refused at once and Wi-Fi is tried with no noticeable delay.
+        switch await attempt(upper, host: "127.0.0.1", port: Int(USBLink.proxyPort), pathAndQuery, body, contentType) {
+        case .answered(let reply): return reply
+        case .failed(resendable: false): return nil
+        case .failed: break
+        }
 
-        // The cable first, then the addresses from the pairing link. The relay at 127.0.0.1:8767 only
-        // listens while an authenticated USB pipe exists; otherwise the connection is refused at once and
-        // the Wi-Fi address is tried with no noticeable delay.
-        for endpoint in endpoints {
-            guard let url = URL(string: "https://\(endpoint.host):\(endpoint.port)\(pathAndQuery)") else { continue }
-            var request = URLRequest(url: url)
-            request.httpMethod = upper
-            // A POST can start a macro or toggle a switch: it gets the agent's long timeout, like on Android.
-            request.timeoutInterval = upper == "POST" ? 30 : 8
-            identify(&request, token: computer.token)
-            if let contentType { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
-            if let body { request.httpBody = body }
-
-            do {
-                let (response, data) = try await pinned.data(for: request)
-                let status = response.statusCode
-                if !(100...599).contains(status) || (300..<400).contains(status) {
-                    return AgentReply(
-                        status: 502,
-                        contentType: "application/json",
-                        body: Data("{\"error\":\"unexpected response\"}".utf8)
-                    )
-                }
-                return AgentReply(
-                    status: status,
-                    contentType: response.value(forHTTPHeaderField: "Content-Type"),
-                    body: data
-                )
-            } catch {
-                // A POST may already have run on the computer even though the answer never arrived: never send
-                // the same command to another address. Only a connection that was never made is retried.
-                if upper == "POST" {
-                    if let urlError = error as? URLError,
-                       urlError.code == .cannotConnectToHost || urlError.code == .cannotFindHost {
-                        continue
-                    }
-                    return nil
-                }
+        // Then the address that answered last, and once more after a fresh search if it fails.
+        var failedHost: String?
+        for _ in 0..<2 {
+            guard let host = await reachableHost(), host != failedHost else { return nil }
+            switch await attempt(upper, host: host, port: computer.port, pathAndQuery, body, contentType) {
+            case .answered(let reply):
+                setWorkingHost(host)
+                return reply
+            case .failed(let resendable):
+                forgetWorkingHost(host)
+                guard resendable else { return nil }
+                failedHost = host
             }
         }
         return nil
     }
 
-    /// The USB relay's loopback address, then the paired computer's Wi-Fi/Tailscale addresses.
-    private var endpoints: [(host: String, port: Int)] {
-        [(host: "127.0.0.1", port: Int(USBLink.proxyPort))]
-            + computer.hosts.map { (host: $0, port: computer.port) }
+    private func attempt(
+        _ upper: String, host: String, port: Int, _ pathAndQuery: String, _ body: Data?, _ contentType: String?
+    ) async -> Attempt {
+        guard let url = URL(string: "https://\(host):\(port)\(pathAndQuery)") else { return .failed(resendable: true) }
+        var request = URLRequest(url: url)
+        request.httpMethod = upper
+        // A POST can start a macro or toggle a switch: it gets the agent's long timeout, like on Android.
+        request.timeoutInterval = upper == "POST" ? 30 : 8
+        identify(&request, token: computer.token)
+        if let contentType { request.setValue(contentType, forHTTPHeaderField: "Content-Type") }
+        if let body { request.httpBody = body }
+
+        do {
+            let (response, data) = try await pinned.data(for: request)
+            let status = response.statusCode
+            if !(100...599).contains(status) || (300..<400).contains(status) {
+                return .answered(AgentReply(
+                    status: 502,
+                    contentType: "application/json",
+                    body: Data("{\"error\":\"unexpected response\"}".utf8)
+                ))
+            }
+            return .answered(AgentReply(
+                status: status,
+                contentType: response.value(forHTTPHeaderField: "Content-Type"),
+                body: data
+            ))
+        } catch {
+            // A POST may already have run on the computer even though the answer never arrived: never send the same
+            // command again. Only a connection that was never made is retried.
+            guard upper == "POST" else { return .failed(resendable: true) }
+            let code = (error as? URLError)?.code
+            return .failed(resendable: code == .cannotConnectToHost || code == .cannotFindHost)
+        }
+    }
+
+    // MARK: - Which address of the computer on screen
+
+    private enum HostRoute {
+        case known(String)
+        case search(Task<String?, Never>)
+    }
+
+    /// The Wi-Fi/Tailscale address to send to: the one that answered last, or else the first paired address to answer
+    /// when all are asked at once. Asked one after another, an address the phone cannot reach (a virtual machine's
+    /// network on the computer, a Tailscale address while the phone is off Tailscale) held every request for its
+    /// whole 8 s timeout, longer than the panel waits for an answer.
+    private func reachableHost() async -> String? {
+        guard computer.hosts.count > 1 else { return computer.hosts.first }
+        switch hostRoute() {
+        case .known(let host): return host
+        case .search(let task): return await task.value
+        }
+    }
+
+    private func hostRoute() -> HostRoute {
+        lock.lock()
+        defer { lock.unlock() }
+        if let workingHost { return .known(workingHost) }
+        if let hostSearch { return .search(hostSearch) }
+        let task = Task { [self] in
+            let found = await firstToAnswer(computer, session: pinned, acceptingToken: false)
+            endHostSearch(found)
+            return found
+        }
+        hostSearch = task
+        return .search(task)
+    }
+
+    private func endHostSearch(_ found: String?) {
+        lock.lock()
+        defer { lock.unlock() }
+        hostSearch = nil
+        if workingHost == nil { workingHost = found }
+    }
+
+    private func setWorkingHost(_ host: String) {
+        lock.lock()
+        workingHost = host
+        lock.unlock()
+    }
+
+    private func forgetWorkingHost(_ host: String) {
+        lock.lock()
+        if workingHost == host { workingHost = nil }
+        lock.unlock()
     }
 
     private func identify(_ request: inout URLRequest, token: String) {
@@ -190,27 +265,45 @@ final class AgentClient {
     private func answers(_ candidate: PairedComputer) async -> Bool {
         let session = PinnedSession(pin: candidate.fingerprint, timeout: 4)
         defer { session.invalidate() }
-        for host in candidate.hosts {
-            guard !Task.isCancelled,
-                  let url = URL(string: "https://\(host):\(candidate.port)/api/state") else { continue }
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 4
-            identify(&request, token: candidate.token)
-            if let (response, _) = try? await session.data(for: request), response.statusCode == 200 { return true }
-        }
-        return false
+        return await firstToAnswer(candidate, session: session, acceptingToken: true) != nil
     }
 
-    /// The app came back to the foreground: requests that failed before it was suspended don't count any more.
+    /// The first of `candidate`'s Wi-Fi/Tailscale addresses to answer with its certificate (pinned by `session`), all
+    /// asked at once; nil when none answers within 4 s. With `acceptingToken` only an answer that accepts the token
+    /// counts, else any answer does.
+    private func firstToAnswer(_ candidate: PairedComputer, session: PinnedSession, acceptingToken: Bool) async -> String? {
+        await withTaskGroup(of: String?.self) { group in
+            for host in candidate.hosts {
+                group.addTask { [self] in
+                    guard let url = URL(string: "https://\(host):\(candidate.port)/api/state") else { return nil }
+                    var request = URLRequest(url: url)
+                    request.timeoutInterval = 4
+                    identify(&request, token: candidate.token)
+                    guard let (response, _) = try? await session.data(for: request) else { return nil }
+                    return !acceptingToken || response.statusCode == 200 ? host : nil
+                }
+            }
+            for await case let host? in group {
+                group.cancelAll()
+                return host
+            }
+            return nil
+        }
+    }
+
+    /// The app came back to the foreground: requests that failed before it was suspended don't count any more, and the
+    /// address that answered may not be reachable from where the phone is now.
     func appResumed() {
         lock.lock()
         failover.resumed()
+        workingHost = nil
         lock.unlock()
     }
 
     func invalidate() {
         lock.lock()
         invalidated = true
+        hostSearch?.cancel()
         lock.unlock()
         pinned.invalidate()
     }
