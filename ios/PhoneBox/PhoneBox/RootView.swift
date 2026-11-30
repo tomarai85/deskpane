@@ -60,10 +60,21 @@ private struct PanelScreen: View {
                 .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear(perform: keepAwakeWhileCharging)
+        .onReceive(NotificationCenter.default.publisher(for: UIDevice.batteryStateDidChangeNotification)) { _ in keepAwakeWhileCharging() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in keepAwakeWhileCharging() }
+        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .sheet(isPresented: $showingOptions) {
             ComputerOptionsView(computer: computer, usb: usbStatus)
                 .environmentObject(pairing)
         }
+    }
+
+    /// A phone on the desk charger keeps the panel lit, as the Android app does with standby off; off the charger,
+    /// Auto-Lock works as usual.
+    private func keepAwakeWhileCharging() {
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        UIApplication.shared.isIdleTimerDisabled = [.charging, .full].contains(UIDevice.current.batteryState)
     }
 }
 
