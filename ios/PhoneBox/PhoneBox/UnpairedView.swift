@@ -76,14 +76,14 @@ struct UnpairedView: View {
                 Image(systemName: "square.grid.2x2.fill")
                     .font(.system(size: 28, weight: .semibold))
                     .foregroundStyle(Color(red: 1.0, green: 0.62, blue: 0.24))
-                Text("PhoneBox")
+                Text("DeskPane")
                     .font(.system(size: 34, weight: .bold, design: .rounded))
             }
             Text(addingAnother ? "Pair another computer." : "This iPhone is not paired with a computer yet.")
                 .font(.title3.weight(.medium))
             Text(addingAnother
                  ? "Another PC, or the other operating system of a dual-boot PC. The panel switches to whichever paired computer answers."
-                 : "Pair a computer to show its PhoneBox panel here, full screen.")
+                 : "Pair a computer that runs the free PhoneBox desktop agent (github.com/ersinkoc/phonebox) to show its panel here, full screen.")
                 .foregroundStyle(.secondary)
         }
     }
@@ -160,7 +160,7 @@ struct UnpairedView: View {
     private var footer: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("The iPhone must be on the same Wi-Fi or Tailscale network as the computer. iOS may ask for Local Network access the first time; allow it.")
-            Text("Pair over Wi-Fi or Tailscale. After pairing, an iPhone can also connect over USB through a desktop agent with iOS USB support. Android-only panel features (light and proximity sensors, phone battery, dictation, haptics, volume-key paging and forced landscape) are not implemented.")
+            Text("Pair over Wi-Fi or Tailscale. After pairing, an iPhone can also connect over USB through a desktop agent with iOS USB support. Light and proximity sensors, dictation, volume-key paging and forced landscape work only on Android.")
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
