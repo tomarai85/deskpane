@@ -829,6 +829,9 @@ export async function runShortcut(btn, id, hold = false) {
   setTimeout(() => btn.classList.remove('ok', 'err'), 900);
 }
 
+// Keys that change the computer's state take two taps: the agent's own Lock, Screen Off and Mute keys, and keys named
+// for a power action. The phone gets a key's id (the agent makes it from the label), never its command.
+const STATE_KEYS = new Set(['lock', 'monitoroff', 'screen-off', 'mute', 'sleep', 'restart', 'shut-down', 'log-out']);
 const ICON_SIZES = new Set(['m', 'l', 'max']); // the agent only sends these; anything else is ignored, never a bad class token
 const ICON_SIZE_CLASSES = [...ICON_SIZES].map((z) => 'k-isz-' + z);
 
@@ -846,6 +849,7 @@ export function keyButton(s, { cover = false, label = true } = {}) {
   b.dataset.id = s.id;
   b._cover = cover;
   if (s.hold) holdToRun(b, s.id);
+  else if (STATE_KEYS.has(s.id)) armButton(b, t('panel.confirm'), () => runShortcut(b, s.id), b.querySelector('.k-label'));
   else b.addEventListener('click', () => runShortcut(b, s.id));
   // Only an upload fills the key: a program's own icon is 32 px on Windows, 64 px on macOS, and on Linux whatever logo
   // the icon theme has, none of them a picture the user chose for the button. The agent says which is which, since the
@@ -1249,22 +1253,24 @@ export function fillIcon(box, g) {
 
 export let sheet = null;   // { group, detail, canKill }
 
-/** Two-tap confirmation: the first tap arms the button, the second one runs the action. */
-export function armButton(btn, armedText, action) {
+/** Two-tap confirmation: the first tap arms the button, the second one runs the action. While armed, `label` (the
+ *  button itself, or the part of it that holds its name) shows armedText. */
+export function armButton(btn, armedText, action, label = btn) {
   btn.addEventListener('click', (ev) => {
     ev.stopPropagation();
     if (btn.disabled) return;
     if (!btn.classList.contains('armed')) {
       haptic();
-      btn.dataset.text = btn.textContent;
-      btn.textContent = armedText;
+      btn.dataset.text = label.textContent;
+      label.textContent = armedText;
       btn.classList.add('armed');
       clearTimeout(btn._t);
-      btn._t = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = btn.dataset.text; }, 3500);
+      btn._t = setTimeout(() => { btn.classList.remove('armed'); label.textContent = btn.dataset.text; }, 3500);
       return;
     }
     clearTimeout(btn._t);
     btn.classList.remove('armed');
+    label.textContent = btn.dataset.text;
     action();
   });
 }
