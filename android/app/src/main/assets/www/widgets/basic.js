@@ -319,11 +319,19 @@ W.stat = {
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
     if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
+    // GPU load is a sample of a moment, which jumps between frames; the tile shows the mean of the last 10 s
+    let recent = [];
     return {
       update() {
         const s = D.state;
         if (!s) return;
-        const [v, u] = metricText(m, s);
+        let [v, u] = metricText(m, s);
+        if (m === METRICS.gpu && m.val(s) != null) {
+          const at = s.ts ?? Date.now();
+          if (recent.at(-1)?.[0] !== at) recent.push([at, m.val(s)]);
+          recent = recent.filter(([t]) => t > at - 10_000 && t <= at);
+          v = String(Math.round(recent.reduce((sum, [, load]) => sum + load, 0) / recent.length));
+        }
         val.textContent = v;
         unit.textContent = u;
         const pctVal = m.pct?.(s);
