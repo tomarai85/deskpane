@@ -305,7 +305,7 @@ body.night #wake { z-index: 31; }
 
 /* ---------- calm page switching ---------- */
 #navCard {
-  position: fixed; z-index: 18; left: 50%; bottom: 22px; transform: translate(-50%, 30px);
+  position: fixed; z-index: 18; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); /* above the page dots */
   display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(760px, 94vw);
   padding: 12px 14px 12px 12px; border-radius: 18px;
   background: rgba(16, 20, 26, .97); border: 1px solid rgba(var(--ambient), .45);
@@ -327,6 +327,8 @@ body.night #wake { z-index: 31; }
 .nv-btn { flex: 0 0 auto; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; background: rgba(255, 255, 255, .08); }
 .nv-btn.go { background: rgba(var(--ambient), .22); color: #fff; }
 .nv-btn:active { transform: scale(.96); }
+/* a phone held upright: tighter spacing, so the name and the page it goes back to are not cut */
+@media (max-width: 480px) { #navCard { gap: 10px; } .nv-btn { padding-inline: 12px; } }
 #navChip {
   position: fixed; z-index: 17; top: 8px; left: 50%; transform: translate(-50%, -40px);
   display: flex; align-items: center; gap: 2px; width: max-content; max-width: 86vw; border-radius: 999px;
