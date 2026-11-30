@@ -729,9 +729,10 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .p-nums b { font-size: 14px; font-weight: 600; }
 .p-nums small { font-size: 11px; color: var(--muted); }
 
-/* instance sheet: pick one process or all of them */
+/* instance sheet: pick one process or all of them; as tall as its list, and a tap beside it closes it */
+.ps-backdrop { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 11; background: rgba(3, 5, 9, .6); }
 .p-sheet {
-  position: fixed; z-index: 12; top: 10px; right: var(--pad-r); bottom: 18px; left: var(--pad-l);
+  position: fixed; z-index: 12; top: 10px; right: var(--pad-r); max-height: calc(100% - 28px); left: var(--pad-l);
   display: flex; flex-direction: column; padding: 12px 14px;
   background: #0c0e12; border: 1px solid var(--line); border-radius: 18px; isolation: isolate;
   box-shadow: 0 10px 40px rgba(0, 0, 0, .6);

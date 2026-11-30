@@ -1275,6 +1275,8 @@ export function openSheet(g, canKill) {
   $('psTitle').textContent = g.title;
   $('psSub').textContent = t('w.loading');
   $('psList').replaceChildren();
+  $('psAll').hidden = !canKill;
+  $('psBackdrop').hidden = false;
   $('pSheet').hidden = false;
   loadSheet();
 }
@@ -1282,6 +1284,7 @@ export function openSheet(g, canKill) {
 export function closeSheet() {
   sheet = null;
   $('pSheet').hidden = true;
+  $('psBackdrop').hidden = true;
   closeSessionDetails();
 }
 
@@ -1320,9 +1323,12 @@ export function renderSheet() {
     const secondary = [i.session ? i.args : i.window ? i.args : null,
       i.startedAt ? (Date.now() - i.startedAt < 60_000 ? t('panel.justStarted') : t('panel.startedAgo', { dur: shortDur(Date.now() - i.startedAt) })) : null]
       .filter(Boolean).join(' · ');
-    const btn = h('button', 'ps-btn danger', t('panel.end'));
-    btn.disabled = i.locked || !canKill;
-    armButton(btn, t('panel.confirm'), () => killInstance(i, primary));
+    let btn = null;
+    if (canKill) {
+      btn = h('button', 'ps-btn danger', t('panel.end'));
+      btn.disabled = i.locked;
+      armButton(btn, t('panel.confirm'), () => killInstance(i, primary));
+    }
     list.appendChild(h('div', 'pi', h('span', 'pid', 'PID ' + i.pid),
       h('div', 'lbl', h('b', i.session ? 'sess' : '', primary), h('small', null, secondary)),
       h('div', 'num', h('b', null, i.cpu.toFixed(1) + '%'), h('br'), fmtMem(i.memMb)), btn));
@@ -1353,6 +1359,7 @@ armButton($('psAll'), t('panel.tapToConfirm'), async () => {
   setTimeout(loadProcs, 500);
 });
 $('psClose').addEventListener('click', () => { haptic(); closeSheet(); });
+$('psBackdrop').addEventListener('click', closeSheet);
 
 // ---------------------------------------------------------------- pushed data (webhook API)
 export function applyPushChange(d) {
