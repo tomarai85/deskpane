@@ -150,8 +150,10 @@ for each attached USB device when the pool has room, and favors the last working
 - The agent's certificate is self-signed, so identity is the SHA-256 pin from the pairing link. A connection is
   accepted only when the leaf certificate matches it; otherwise the handshake is cancelled and no pairing code
   or request body is sent. There is no fallback to the system trust store.
-- No App Transport Security exception is declared. TLS is never disabled globally and no broad arbitrary-load
-  exception exists.
+- The app declares `NSAllowsArbitraryLoads`. The agent's LAN certificate (self-signed ECDSA, 20-year validity, no
+  SAN) fails App Transport Security even when the pin matches, and `NSAllowsLocalNetworking` was not enough. Agent
+  connections are still accepted only on the pin. The exception also lets the panel load plain `http` content,
+  such as a feed image.
 - The answer's `fingerprint` is compared with the link's before the token is stored; a mismatch discards the
   token and shows an error.
 - Pairing only happens after the user confirms the computer name and check code.
