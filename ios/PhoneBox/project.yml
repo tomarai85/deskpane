@@ -24,6 +24,8 @@ targets:
         buildPhase: resources
       - path: PhoneBox/Resources/iOSTheme.css
         buildPhase: resources
+      - path: ../../LICENSE
+        buildPhase: resources
     dependencies:
       - package: PhoneBoxKit
         product: PhoneBoxKit
