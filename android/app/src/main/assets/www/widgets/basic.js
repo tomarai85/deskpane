@@ -1777,10 +1777,12 @@ W.command = {
         const short = text.length <= 14 && !text.includes('\n');
         out.classList.toggle('big', short);
         box.classList.toggle('bad', res.ok === false);
-      } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; }
+        if (!res.running) box.classList.remove('busy');
+      } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; box.classList.remove('busy'); }
       busy = false;
     };
-    box.addEventListener('click', () => { haptic(); last = Date.now(); load(true).then(() => setTimeout(() => load(false), 1500)); });
+    // a tap reruns the command: the card shows it is busy until the run's output arrives
+    box.addEventListener('click', () => { haptic(); last = Date.now(); box.classList.add('busy'); load(true).then(() => setTimeout(() => load(false), 1500)); });
     return {
       update() {
         if (res?.at) foot.textContent = (res.running ? 'refreshing · ' : '') + ago(res.at) + (res.durationMs ? ` · ${Math.round(res.durationMs)} ms` : '');
