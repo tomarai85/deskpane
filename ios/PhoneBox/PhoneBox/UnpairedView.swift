@@ -8,6 +8,7 @@ struct UnpairedView: View {
     @State private var showScanner = false
     @State private var showPaste = false
     @State private var pastedLink = ""
+    @State private var showLicense = false
     /// Shown from the paired computers sheet to add one more computer, with a way back.
     private let addingAnother: Bool
     private let onDone: () -> Void
@@ -59,6 +60,7 @@ struct UnpairedView: View {
             )
         }
         .sheet(isPresented: $showPaste) { pasteSheet }
+        .sheet(isPresented: $showLicense) { licenseSheet }
     }
 
     private var background: some View {
@@ -161,9 +163,32 @@ struct UnpairedView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("The iPhone must be on the same Wi-Fi or Tailscale network as the computer. iOS may ask for Local Network access the first time; allow it.")
             Text("Pair over Wi-Fi or Tailscale. After pairing, an iPhone can also connect over USB through a desktop agent with iOS USB support. Light and proximity sensors, dictation, volume-key paging and forced landscape work only on Android.")
+            Button("Open-source license") { showLicense = true }
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
+    }
+
+    private var licenseSheet: some View {
+        CompatNavigation {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("DeskPane is built from PhoneBox (github.com/ersinkoc/phonebox), used under the MIT License.")
+                    Text(Bundle.main.url(forResource: "LICENSE", withExtension: nil)
+                        .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+                        .font(.system(.footnote, design: .monospaced))
+                }
+                .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .navigationTitle("License")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { showLicense = false }
+                }
+            }
+        }
     }
 
     @ViewBuilder
