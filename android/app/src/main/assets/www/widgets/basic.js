@@ -518,7 +518,7 @@ W.quotas = {
     const renderOverviewCard = (ov, flexVal) => {
       const card = h('div', 'q-card q-overview-card');
       card.style.setProperty('--q', '#f97316');
-      card.style.flex = flexVal;
+      card.style.flexGrow = flexVal;
       const days = ov.windowDays || 30;
       const age = ov.updatedAt ? Math.max(0, Date.now() - ov.updatedAt) : null;
       const updStr = age != null ? `checked ${age < 60_000 ? 'just now' : fmtDur(age) + ' ago'}` : '';
@@ -556,11 +556,12 @@ W.quotas = {
       if (!D.quotas) return;
       const want = getProviders();
       const list = getItems();
+      const ps = getPageSize();
+      const needsPaging = isRotateEnabled() && ps > 0 && list.length > ps;
+      grid.classList.toggle('paged', needsPaging);
       grid.replaceChildren();
       if (!list.length) { grid.appendChild(h('div', 'empty', want.length ? tp('Quota data is unavailable for the selected providers') : tp('No quota providers enabled'))); return; }
 
-      const ps = getPageSize();
-      const needsPaging = isRotateEnabled() && ps > 0 && list.length > ps;
       if (offset >= list.length) offset = 0;
 
       let visible = list;
@@ -573,13 +574,13 @@ W.quotas = {
 
       for (const p of visible) {
         if (p.isOverview) {
-          grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1 1 0' : '1.5'));
+          grid.appendChild(renderOverviewCard(p.overview, needsPaging && ps === 2 ? '1' : '1.5'));
           continue;
         }
         const st = Q_STYLE[p.id.split('@')[0]] || { color: '#94a3b8', logo: '●' };
         const card = h('div', 'q-card' + (p.limits.length >= 4 ? ' q-card-compact' : ''));
         card.style.setProperty('--q', st.color);
-        card.style.flex = needsPaging && ps === 2 ? '1 1 0' : String(Math.max(1, p.limits.length) + 0.3);
+        card.style.flexGrow = needsPaging && ps === 2 ? '1' : String(Math.max(1, p.limits.length) + 0.3);
         card.appendChild(h('div', 'q-head', h('span', 'q-logo', st.logo), h('span', 'q-name', p.name), h('span', 'q-plan', p.plan),
           p.updatedAt ? h('span', 'q-upd', fmtDur(Date.now() - p.updatedAt) + ' ago') : null));
         const compact = p.limits.length >= 4;
