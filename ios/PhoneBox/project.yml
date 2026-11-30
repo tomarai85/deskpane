@@ -1,7 +1,7 @@
 name: PhoneBox
 
 options:
-  bundleIdPrefix: net.oxog.phonebox
+  bundleIdPrefix: com.tomarai
   deploymentTarget:
     iOS: "15.0"
   createIntermediateGroups: true
@@ -30,8 +30,8 @@ targets:
     info:
       path: Support/Info.plist
       properties:
-        CFBundleDisplayName: PhoneBox
-        CFBundleShortVersionString: "0.1.0"
+        CFBundleDisplayName: DeskPane
+        CFBundleShortVersionString: "1.0.0"
         CFBundleVersion: "1"
         LSRequiresIPhoneOS: true
         UILaunchScreen: {}
@@ -47,16 +47,17 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSCameraUsageDescription: PhoneBox scans the pairing QR code that your desktop agent shows.
-        NSLocalNetworkUsageDescription: PhoneBox connects to your paired computer on the local network or Tailscale.
+        NSCameraUsageDescription: DeskPane scans the pairing QR code that your desktop agent shows.
+        NSLocalNetworkUsageDescription: DeskPane connects to your paired computer on the local network or Tailscale.
         ITSAppUsesNonExemptEncryption: false
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: net.oxog.phonebox.ios
+        PRODUCT_BUNDLE_IDENTIFIER: com.tomarai.deskpane
+        DEVELOPMENT_TEAM: KJ2942P8F8
         PRODUCT_NAME: PhoneBox
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
