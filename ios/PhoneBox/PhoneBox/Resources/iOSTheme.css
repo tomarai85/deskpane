@@ -132,6 +132,34 @@ body[data-theme="default"]::before {
   content-visibility: hidden;
 }
 
+/* The panel reaches the top edge, so its light and wallpaper run under the notch or Dynamic Island as they run under
+   the notch held sideways. The pages, and what is pinned to the top, start below it. */
+.page {
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+
+#overview {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+#ptitle,
+.p-sheet {
+  top: max(10px, env(safe-area-inset-top));
+}
+
+.p-sheet {
+  max-height: calc(100% - 18px - max(10px, env(safe-area-inset-top)));
+}
+
+#offline,
+#navChip {
+  top: max(8px, env(safe-area-inset-top));
+}
+
+#wake {
+  top: calc(30px + max(8px, env(safe-area-inset-top)));
+}
+
 /* The page dots sit above the home indicator, and the pages end above the dots as before. */
 #dots:not(.pagebar) {
   bottom: env(safe-area-inset-bottom);
