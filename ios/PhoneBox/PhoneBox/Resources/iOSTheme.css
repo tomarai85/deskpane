@@ -1,17 +1,70 @@
-/* The panel as an iPhone shows it, added by the iOS shell after the panel's own styles: iOS 26 glass cards and
-   sentence-case labels in the system font, where the Android panel uses spaced capitals. Only the labels and the
-   card surface change; layout, sizes and colours stay the panel's. A widget style chosen in the agent's
-   appearance settings (flat, borderless) still wins over the card surface. */
+/* The panel as an iPhone shows it, added by the iOS shell after the panel's own styles: iOS 26 Liquid Glass surfaces
+   on the dark body, and sentence-case labels in the system font, where the Android panel uses spaced capitals. Only
+   the labels, the surfaces and the light behind the default theme change; layout and sizes stay the panel's. A widget
+   style chosen in the agent's appearance settings (flat, borderless, glass) still wins over the surface. */
 
 :root {
   --line: rgba(255, 255, 255, 0.13);
 }
 
-/* Not the widgets that draw their own cards (quotas, processes, shortcuts): they stay frameless. */
+/* Glass shows only the light behind it, so the default theme puts a dim field behind the pages: the album or accent
+   colour at the top right, indigo on the left, violet at the bottom. */
+body[data-theme="default"]::before {
+  background:
+    radial-gradient(55% 38% at 88% 6%, rgba(var(--ambient), 0.32), transparent 72%),
+    radial-gradient(65% 45% at 0% 52%, rgba(99, 102, 241, 0.24), transparent 72%),
+    radial-gradient(60% 40% at 95% 98%, rgba(168, 85, 247, 0.2), transparent 72%);
+}
+
+/* Each surface: a top sheen, a lit rim brightest at the top-left and bottom-right corners, and the light that leaves
+   its lower edge. No backdrop blur: the field behind is smooth, so a blur draws the same picture at a cost. The
+   widgets that draw their own cards (quotas, processes, shortcuts) stay frameless and their cards, rows and keys get
+   the glass instead. */
+.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts),
+.w-processes:not([data-widget-surface]) .proc,
+.w-quotas:not([data-widget-surface]) .q-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.045));
+  border-color: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.38), inset 0 -1px 0.5px rgba(255, 255, 255, 0.1),
+    inset 0 0 20px rgba(255, 255, 255, 0.035), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
 .card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts) {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035) 45%, rgba(255, 255, 255, 0.05));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.25);
   border-radius: clamp(14px, 9cqmin, 26px);
+}
+
+.w-processes:not([data-widget-surface]) .proc:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Not on Note, Image, the Discord bar or a transparent Custom HTML: they keep their own look, and Image writes its
+   error on ::after. */
+.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts, .w-note, .w-image, .w-discord-bar, .bare-html)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.07) 28%, rgba(255, 255, 255, 0) 50%,
+    rgba(255, 255, 255, 0.06) 72%, rgba(255, 255, 255, 0.32));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* A key keeps its colour, brightest where the light enters and glowing faintly inside. A key with a picture keeps it. */
+.w-shortcuts:not([data-widget-surface]) .key:not(.k-cover) {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, 0.07)), rgba(255, 255, 255, 0.025) 70%);
+  border-color: color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, 0.14));
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), inset 0 -1px 0.5px rgba(255, 255, 255, 0.12),
+    inset 0 0 22px color-mix(in srgb, var(--k) 18%, transparent), 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.sess {
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
 .w-title,
