@@ -47,6 +47,17 @@
   max-width: 100%;
 }
 
+/* In a short card (a 2 × 2 card on a phone held sideways) the ring gives up height so both label lines and the reset
+   time stay whole. */
+.w-quotaring .g-dial {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.w-quotaring :is(.g-label, .g-sub) {
+  flex-shrink: 0;
+}
+
 .w-quotaring .g-name,
 .w-quotaring .g-win {
   display: block;

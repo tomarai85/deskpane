@@ -1869,11 +1869,21 @@ W.command = {
         out.textContent = text || (res.running ? t('w.running') : t('w.noOutput'));
         const short = text.length <= 14 && !text.includes('\n');
         out.classList.toggle('big', short);
+        fit();
         box.classList.toggle('bad', res.ok === false);
         if (!res.running) box.classList.remove('busy');
       } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; box.classList.remove('busy'); }
       busy = false;
     };
+    // output a little taller than the card is drawn smaller, down to 9 px, so its last line stays readable
+    const fit = () => {
+      out.style.fontSize = '';
+      if (out.classList.contains('big') || !out.clientHeight || out.scrollHeight <= out.clientHeight) return;
+      const size = parseFloat(getComputedStyle(out).fontSize) * out.clientHeight / out.scrollHeight;
+      out.style.fontSize = `${Math.max(9, Math.floor(size * 10) / 10)}px`;
+    };
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    watch?.observe(box);
     // a tap reruns the command: the card shows it is busy until the run's output arrives
     box.addEventListener('click', () => { haptic(); last = Date.now(); box.classList.add('busy'); load(true).then(() => setTimeout(() => load(false), 1500)); });
     return {
@@ -1883,6 +1893,7 @@ W.command = {
         last = Date.now();
         load(false);
       },
+      destroy() { watch?.disconnect(); },
     };
   },
 };
