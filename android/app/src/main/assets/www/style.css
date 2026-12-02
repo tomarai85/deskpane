@@ -368,6 +368,7 @@ body.night #navCard, body.night #navChip { display: none; }
 .status .qm .sep { margin-right: 5px; }
 .status .smini { color: #fca5a5; font-weight: 600; }
 .status .upd { color: #93c5fd; font-weight: 600; }
+.status .host { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status .dot { width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: var(--dim); transition: background .3s; }
 .status .dot.on { background: var(--ok); box-shadow: 0 0 8px rgba(34, 197, 94, .7); }
 .status .dot.off { background: var(--err); }
@@ -442,6 +443,7 @@ body.night #navCard, body.night #navChip { display: none; }
 .art-wrap img { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .5s; }
 .art-wrap img.on { opacity: 1; }
 .art-ph { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: grid; place-items: center; font-size: 34px; color: rgba(255, 255, 255, .5); }
+.art.on + .art-ph { display: none; } /* the note is for a song without a cover, not a mark over one */
 .m-text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
 .m-app { display: flex; align-items: center; gap: 5px; font-size: clamp(9px, 4.5cqh, 13px); letter-spacing: .12em; text-transform: uppercase; color: rgb(var(--ambient)); font-weight: 600; }
 .m-swap { position: absolute; top: clamp(6px, 3cqh, 12px); inset-inline-end: clamp(8px, 2.5cqw, 14px); z-index: 1; display: inline-flex; font-size: 12px; padding: 2px; gap: 2px; border: 1px solid rgba(var(--ambient), .45); border-radius: 999px; background: rgba(255,255,255,.06); color: rgb(var(--ambient)); cursor: pointer; }
@@ -506,6 +508,14 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 @container (max-width: 250px) { .w-media .vol-val { display: none; } }
 @container (max-width: 224px) { .w-media .vol { display: none; } }
 @container (min-height: 230px) and (min-width: 420px) { .w-media .ic.play { width: 62px; height: 62px; } .w-media .ic { width: 52px; height: 52px; } }
+/* A card taller than wide (music on an upright phone) puts the cover over the title, so the cover grows into the
+   height instead of sitting small between two empty bands. */
+@container (orientation: portrait) and (min-height: 320px) {
+  .w-media .m-top { flex-direction: column; align-items: center; justify-content: center; gap: clamp(8px, 3cqh, 16px); }
+  .w-media .art-wrap { height: auto; flex: 1 1 0; min-height: 0; max-width: 100%; }
+  .w-media .m-text { align-self: stretch; align-items: center; text-align: center; }
+  .w-media .m-text > * { max-width: 100%; } /* centred lines still end in an ellipsis instead of spilling past both edges */
+}
 
 /* Preserve physical transport order and isolate measurements from surrounding RTL labels. */
 [dir="rtl"] :where(.m-controls, .t-val, .g-val, .s-main, .s-main .multi b, .gd-big, .m-row > span:last-child, .wx-temp, .fc-v, .wc-t) {
@@ -582,17 +592,20 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
   border: 1px solid var(--line); border-radius: 18px;
   background: radial-gradient(90% 70% at 50% 0%, color-mix(in srgb, var(--q) 13%, transparent), transparent 70%), var(--card);
 }
-.q-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.q-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
 .q-logo { font-size: 17px; color: var(--q); line-height: 1; align-self: center; }
 .q-name { font-size: 15px; font-weight: 700; }
-.q-plan { font-size: 11px; color: var(--q); background: color-mix(in srgb, var(--q) 15%, transparent); padding: 2px 8px; border-radius: 7px; font-weight: 600; white-space: nowrap; }
-.q-upd { margin-inline-start: auto; font-size: 11px; color: var(--dim); white-space: nowrap; }
+.q-plan { font-size: 11px; color: var(--q); background: color-mix(in srgb, var(--q) 15%, transparent); padding: 2px 8px; border-radius: 7px; font-weight: 600; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.q-upd { margin-inline-start: auto; font-size: 11px; color: var(--dim); white-space: nowrap; flex-shrink: 0; }
 .q-rings { flex: 1; display: flex; justify-content: space-around; align-items: center; gap: 8px; min-height: 0; }
 .q-ring { display: flex; flex-direction: column; align-items: center; min-width: 0; flex: 1; }
 .q-dial { position: relative; width: min(50cqh, 170px); max-width: 100%; aspect-ratio: 1; }
 .q-dial svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
 .q-dial .pace { stroke: rgba(255, 255, 255, .85); stroke-width: 2.5; stroke-linecap: round; }
 .q-pct { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; font-size: min(10cqh, 28px); font-weight: 500; letter-spacing: -0.02em; }
+/* .q-fit: the widget has fitted --q-d (ring size) and --q-f (its percentage) to the card; until then the sizes above and in .q-rings-grid apply. */
+.q-rings.q-fit .q-dial { width: var(--q-d); height: var(--q-d); max-width: 100%; }
+.q-rings.q-fit .q-pct { font-size: calc(var(--q-f) * var(--widget-font-scale, 1)); }
 .q-pct small { font-size: .45em; color: var(--muted); margin-left: 1px; }
 .q-label { font-size: 12px; font-weight: 600; margin-top: 5px; text-align: center; white-space: nowrap; }
 .q-left { font-size: 11px; font-weight: 650; color: #86efac; text-align: center; }
@@ -610,7 +623,8 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .q-foot { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; gap: 10px; }
 .q-details { display: grid; gap: 2px; padding: 5px 0; border-top: 1px solid var(--line); font-size: 10.5px; min-width: 0; }
 .q-detail { display: flex; justify-content: space-between; gap: 6px; min-width: 0; color: var(--muted); }
-.q-detail strong { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-detail > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-detail strong { color: var(--text); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0; max-width: 70%; }
 .q-breakdown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .q-alert { color: #f87171; font-weight: 700; }
 .q-foot .q-err { color: #fca5a5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -628,10 +642,11 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .w-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; min-width: 0; }
 .w-sum { font-size: 11.5px; color: var(--muted); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-list { flex: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); grid-auto-rows: 44px; gap: 6px 8px; overflow-y: auto; align-content: start; scroll-snap-type: y mandatory; }
-.sess { scroll-snap-align: start; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; min-width: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.sess { scroll-snap-align: start; position: relative; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-radius: 10px; background: rgba(255, 255, 255, .035); border: 1px solid transparent; min-width: 0; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
 .sess:focus-visible { outline: 2px solid var(--accent); }
 .sess:active { background: rgba(255, 255, 255, .12); }
-.sess .st { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--dim); }
+/* The status is a short bar on the row's leading edge, so the name keeps the width a dot and its gap would take. */
+.sess .st { position: absolute; inset-inline-start: 3px; top: 25%; bottom: 25%; width: 3px; border-radius: 2px; background: var(--dim); }
 .sess.busy .st { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
 .sess.shell .st { background: #60a5fa; box-shadow: 0 0 6px #60a5fa; }
 .sess.waiting { border-color: rgba(239, 68, 68, .45); background: rgba(239, 68, 68, .1); }
@@ -653,6 +668,15 @@ html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiti
 .sess .nm { min-width: 0; font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sess-meta { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sess .ds { font-size: 11px; color: var(--muted); white-space: nowrap; text-align: right; }
+/* A narrow row (two columns on a phone) gives the name its whole line; the age moves under it, beside the folder. */
+.s-list.s-narrow .sess { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; grid-template-areas: "tl nm nm" "tl meta ds"; grid-template-rows: auto auto; align-content: center; gap: 1px 8px; }
+.s-list.s-narrow .sess-main { display: contents; }
+.s-list.s-narrow .sess .tl { grid-area: tl; align-self: center; }
+.s-list.s-narrow .sess .nm { grid-area: nm; }
+.s-list.s-narrow .sess-meta { grid-area: meta; }
+.s-list.s-narrow .sess .ds { grid-area: ds; font-size: 10px; }
+.s-list.s-narrow .sess:has(> .stale-badge) .nm { grid-column: 2; }
+.s-list.s-narrow .stale-badge { grid-area: 1 / 3; align-self: center; }
 .sess.waiting .ds { color: #fca5a5; }
 .sess.busy .ds { color: #fcd34d; }
 .sess.completed .st, .sess.stopped .st { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
@@ -1917,7 +1941,7 @@ body.waking::after { opacity: 0; pointer-events: auto; transition: opacity .2s e
 }
 .q-rings-grid .q-ring { width: 100%; justify-content: center; }
 .q-rings-grid .q-dial { width: 86px; height: 86px; width: min(34cqh, 86px); height: min(34cqh, 86px); }
-.q-rings-grid .q-pct { font-size: 22px; font-size: min(10cqh, 22px); }
+.q-rings-grid .q-pct { font-size: calc(min(10cqh, 22px) * var(--widget-font-scale, 1)); }
 .q-rings-grid .q-label { font-size: 11px; font-weight: 600; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .q-rings-grid .q-reset { font-size: 10px; color: var(--dim); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .q-rings-grid .q-pace { display: none; }

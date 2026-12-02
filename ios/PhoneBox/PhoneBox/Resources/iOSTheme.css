@@ -33,8 +33,8 @@
   font-size: clamp(10px, 12cqh, 13px);
 }
 
-/* A quota ring's name ("Claude · 5-hour session") takes two lines rather than losing its end. Every quota ring keeps
-   room for two, so rings side by side stay level. */
+/* A label takes two lines rather than losing its end. A quota ring puts the provider on the first and its window
+   ("5-hour session") on the second, so rings side by side stay level and read alike. */
 .g-label {
   white-space: normal;
   text-align: center;
@@ -44,6 +44,19 @@
 
 .w-quotaring .g-label {
   min-height: 2.3em;
+  max-width: 100%;
+}
+
+.w-quotaring .g-name,
+.w-quotaring .g-win {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.w-quotaring .g-sep {
+  display: none;
 }
 
 .cmd-o {

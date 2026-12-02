@@ -76,6 +76,14 @@ export function portraitLayout(widgets, cols = 6) {
     const { w: ww, h: hh } = portraitSize(w, cols);
     search: for (let y = 0; y < 200; y++) for (let x = 0; x + ww <= cols; x++) if (free(x, y, ww, hh)) { take(x, y, ww, hh); pos.set(w, { x, y, w: ww, h: hh }); break search; }
   }
+  // A widget alone on its rows that stops short of the right edge (a 4-wide forecast under a 6-wide player)
+  // widens to it, so no empty strip runs down the screen's right side. Widgets that share a row keep their sizes.
+  for (const at of pos.values()) {
+    if (at.x !== 0) continue;
+    let end = at.w;
+    while (end < cols && free(end, at.y, 1, at.h)) end++;
+    if (end === cols && end > at.w) { take(at.w, at.y, end - at.w, at.h); at.w = end; }
+  }
   return { pos, rows: Math.max(12, occ.length) };
 }
 

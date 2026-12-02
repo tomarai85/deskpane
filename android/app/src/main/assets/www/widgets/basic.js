@@ -588,16 +588,10 @@ W.quotas = {
         for (const l of p.limits) {
           const pace = paceInfo(l);
           const dial = h('div', 'q-dial');
-          if (compact) {
-            dial.style.width = '86px';
-            dial.style.height = '86px';
-          }
           if (l.percent >= 95 || l.severity === 'critical') dial.style.setProperty('--qc', '#ef4444');
           else if (l.percent >= 80 || l.severity === 'warning') dial.style.setProperty('--qc', '#f59e0b');
           dial.innerHTML = ringSvg(l.percent, pace?.elapsed); // numbers only
-          const pctEl = h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%'));
-          if (compact) pctEl.style.fontSize = 'calc(22px * var(--widget-font-scale, 1))';
-          dial.appendChild(pctEl);
+          dial.appendChild(h('div', 'q-pct', String(Math.round(l.percent)), h('small', null, '%')));
           rings.appendChild(h('div', 'q-ring', dial, h('div', 'q-label', quotaText(l.label)), p.id === 'codex' ? h('div', 'q-left', tpv('{n}% left', { n: Math.max(0, Math.round(100 - l.percent)) })) : null, h('div', 'q-reset', fmtReset(l.resetsAt)),
             pace ? h('div', 'q-pace ' + pace.cls, pace.text) : null));
         }
@@ -608,8 +602,8 @@ W.quotas = {
           const details = h('div', 'q-details');
           if (c.model) details.append(h('div', 'q-detail', h('span', null, tp('Latest local session')), h('strong', null, c.model + (c.effort ? ` · ${c.effort}` : ''))));
           if (c.totalTokens != null) details.append(h('div', 'q-detail', h('span', null, tp('Session tokens')), h('strong', null, tokens(c.totalTokens))));
-          if (c.totalInput != null || c.totalOutput != null) details.append(h('div', 'q-detail q-breakdown', tpv('In {in} · Out {out} · Cached {cached} · Reasoning {reasoning}', { in: tokens(c.totalInput), out: tokens(c.totalOutput), cached: tokens(c.totalCached), reasoning: tokens(c.totalReasoning) })));
-          if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', tpv('Last input {n} / {max} context window', { n: tokens(c.lastInput), max: tokens(c.contextWindow) })));
+          if (c.totalInput != null || c.totalOutput != null) details.append(h('div', 'q-detail q-breakdown', h('span', null, tpv('In {in} · Out {out} · Cached {cached} · Reasoning {reasoning}', { in: tokens(c.totalInput), out: tokens(c.totalOutput), cached: tokens(c.totalCached), reasoning: tokens(c.totalReasoning) }))));
+          if (c.lastInput != null && c.contextWindow) details.append(h('div', 'q-detail q-breakdown', h('span', null, tpv('Last input {n} / {max} context window', { n: tokens(c.lastInput), max: tokens(c.contextWindow) }))));
           if (details.childNodes.length) card.append(details);
         }
         card.append(h('div', 'q-foot', h('span', p.extra?.startsWith('Limit reached') ? 'q-alert' : null, quotaText(p.extra) || ''), p.error ? h('span', 'q-err', p.error) : h('span')));
@@ -632,7 +626,72 @@ W.quotas = {
         }
         grid.appendChild(dots);
       }
+      fit();
     };
+
+    // Ring size. Every ring on the widget gets one size, the largest that fits: each card takes the arrangement
+    // (columns × rows) that needs the least room along the row of cards (landscape) or the stack (upright), and the
+    // cards share that room in proportion to what they need. A card is never narrower than its header.
+    const RING_MIN = 40, RING_MAX = 170, RING_OF_COLUMN = 0.9;
+    const fit = () => {
+      const W = grid.clientWidth, H = grid.clientHeight;
+      const cards = [...grid.children].filter((c) => c.classList.contains('q-card'));
+      if (!W || !H || !cards.some((c) => c.querySelector('.q-ring'))) return;
+      const px = (v) => parseFloat(v) || 0;
+      const gcs = getComputedStyle(grid), stacked = gcs.flexDirection === 'column';
+      const room = (stacked ? H : W) - px(stacked ? gcs.rowGap : gcs.columnGap) * (cards.length - 1);
+      const specs = cards.map((card) => {
+        const rings = card.querySelector('.q-rings'), ring = [...card.querySelectorAll('.q-ring')];
+        if (!ring.length) return { card };
+        const cs = getComputedStyle(card), rcs = getComputedStyle(rings);
+        const padX = px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
+        const padY = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
+        const outer = (el) => { const s = getComputedStyle(el); return el.offsetHeight + px(s.marginTop) + px(s.marginBottom); };
+        const others = [...card.children].reduce((sum, c) => sum + (c === rings ? px(rcs.paddingTop) + px(rcs.paddingBottom) : outer(c)), 0);
+        const head = card.querySelector('.q-head');
+        const headW = head ? [...head.children].reduce((sum, c) => sum + Math.max(c.offsetWidth, c.scrollWidth), 0)
+          + px(getComputedStyle(head).columnGap) * (head.children.length - 1) : 0;
+        const n = ring.length, grids = rings.classList.contains('q-rings-grid');
+        return {
+          card, rings, n, gx: px(rcs.columnGap), gy: px(rcs.rowGap),
+          lbl: Math.max(...ring.map((r) => r.offsetHeight - r.firstChild.offsetHeight)),
+          colsChoices: grids ? Array.from({ length: n }, (_, i) => i + 1) : [n],
+          padX, padY, others, minW: padX + headW,
+        };
+      });
+      // the room a card needs along the main axis for rings of size d, and its columns; null when they cannot fit
+      const need = (sp, d) => {
+        let out = null;
+        for (const cols of sp.colsChoices) {
+          const rows = Math.ceil(sp.n / cols);
+          const across = cols * (d / RING_OF_COLUMN) + sp.gx * (cols - 1), down = rows * (d + sp.lbl) + sp.gy * (rows - 1);
+          const size = stacked
+            ? (across <= W - sp.padX ? sp.padY + sp.others + down : null)
+            : (down <= H - sp.padY - sp.others ? Math.max(sp.minW, across + sp.padX) : null);
+          if (size != null && (!out || size < out.size)) out = { size, cols };
+        }
+        return out;
+      };
+      const share = room / cards.length; // a card without rings (the overview) keeps an even share
+      const plan = (d) => {
+        const each = specs.map((sp) => (sp.rings ? need(sp, d) : { size: share }));
+        return each.every(Boolean) && each.reduce((sum, e) => sum + e.size, 0) <= room ? each : null;
+      };
+      let lo = RING_MIN, hi = RING_MAX;
+      if (plan(hi)) lo = hi;
+      else for (let i = 0; i < 12; i++) { const mid = (lo + hi) / 2; if (plan(mid)) lo = mid; else hi = mid; }
+      const d = Math.floor(lo), each = plan(d) || specs.map((sp) => (sp.rings ? { size: 1, cols: sp.colsChoices[0] } : { size: 1 }));
+      specs.forEach((sp, i) => {
+        sp.card.style.flex = `${each[i].size} 1 0px`;
+        if (!sp.rings) return;
+        sp.rings.classList.add('q-fit');
+        sp.rings.style.setProperty('--q-d', d + 'px');
+        sp.rings.style.setProperty('--q-f', Math.round(d * 0.22) + 'px');
+        if (sp.colsChoices.length > 1) sp.rings.style.gridTemplateColumns = `repeat(${each[i].cols}, minmax(0, 1fr))`;
+      });
+    };
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    watch?.observe(grid);
 
     grid.onclick = () => {
       const ps = getPageSize();
@@ -651,6 +710,7 @@ W.quotas = {
     const isStackPaused = () => box.closest('.w-stack')?.dataset.stackPaused === '1';
 
     return {
+      destroy() { watch?.disconnect(); },
       /**
        * Updates quota display and advances paged provider rotation on ticks.
        */
@@ -854,13 +914,20 @@ W.sessions = {
     const set = (el, key, value) => { if (el[key] !== value) el[key] = value; };
     // Whole rows only: the list ends after the last row that fits the card, and scrolls a row at a time (.s-list snaps).
     // The list may use half of the card's bottom padding, so a row that misses the content box by a pixel (193 px
-    // for 194 on a 390 px wide phone) is shown instead of leaving a row-sized gap.
+    // for 194 on a 390 px wide phone) is shown instead of leaving a row-sized gap. The rows that fit share what is
+    // left (up to half a row more each), so no empty band stays under the last one.
     const fitRows = () => {
+      list.style.gridAutoRows = '';
       const cs = getComputedStyle(list), row = parseFloat(cs.gridAutoRows), gap = parseFloat(cs.rowGap);
       const spare = parseFloat(getComputedStyle(box).paddingBottom) / 2;
       list.style.marginBottom = -spare + 'px';
       const room = box.clientHeight - list.offsetTop - spare;
-      list.style.maxHeight = Math.max(row, Math.floor((room + gap) / (row + gap)) * (row + gap) - gap) + 'px';
+      const n = Math.max(1, Math.floor((room + gap) / (row + gap)));
+      const tall = Math.max(row, Math.min(row * 1.5, Math.floor((room + gap) / n - gap)));
+      list.style.gridAutoRows = tall + 'px';
+      list.style.maxHeight = n * (tall + gap) - gap + 'px';
+      const cols = cs.gridTemplateColumns.split(' ').length;
+      list.classList.toggle('s-narrow', (list.clientWidth - parseFloat(cs.columnGap) * (cols - 1)) / cols < 240);
     };
     const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fitRows) : null;
     watch?.observe(box);
@@ -1108,6 +1175,12 @@ W.processes = {
         ? (cpuPct != null ? tpv('Total CPU {pct}% · ', { pct: cpuPct }) : '')
         : ramStr;
       sum.textContent = box.clientWidth > 380 ? loadPart + t('w.procsSummary', { n: data.total, apps: data.groupCount ?? data.groups.length }) : loadPart + t('w.procsSummaryShort', { n: data.total });
+      // Upright on a phone the count does not fit beside the CPU / RAM switch: the total load stands alone, then RAM without its GB.
+      const ramShort = sort === 'cpu' || ramPct == null ? '' : tpv('Total RAM {pct}% · ', { pct: ramPct });
+      for (const s of [loadPart, ramShort]) {
+        if (!s || sum.scrollWidth <= sum.clientWidth + 1) continue;
+        sum.textContent = s.replace(/\s*·\s*$/, '');
+      }
       if (grid.querySelector('.empty')) grid.replaceChildren();
       const keep = new Set(list.map((g) => g.name));
       for (const [n, e] of els) if (!keep.has(n)) { e.remove(); els.delete(n); }
@@ -1169,12 +1242,31 @@ W.shortcuts = {
       box.append(h('div', 'empty', all.length ? t('w.shortcutsMissing') : t('w.shortcutsWait')));
       return {};
     }
-    const cols = Math.min(8, Math.max(1, o.columns || 4));
+    const cols = Math.min(8, Math.max(1, o.columns || 4)), n = list.length;
     const grid = h('div', 'deck-grid', ...list.map(keyButton));
-    grid.style.gridTemplateColumns = `repeat(${Math.min(cols, list.length)}, 1fr)`;
-    grid.style.gridTemplateRows = `repeat(${Math.ceil(list.length / cols)}, 1fr)`;
+    // The chosen columns suit the card as drawn in landscape. Held upright the card turns narrow and tall, and its
+    // keys would turn into pillars; then they take the fewer columns that give each key the largest square.
+    let shown = 0;
+    const fit = () => {
+      const W = grid.clientWidth, H = grid.clientHeight;
+      let c = Math.min(cols, n);
+      if (W && H && H / Math.ceil(n / c) > 1.25 * (W / c)) {
+        let best = 0;
+        for (let k = 1; k <= Math.min(cols, n); k++) {
+          const side = Math.min(W / k, H / Math.ceil(n / k));
+          if (side > best) { best = side; c = k; }
+        }
+      }
+      if (c === shown) return;
+      shown = c;
+      grid.style.gridTemplateColumns = `repeat(${c}, 1fr)`;
+      grid.style.gridTemplateRows = `repeat(${Math.ceil(n / c)}, 1fr)`;
+    };
     box.append(grid);
-    return { update: () => applyToggles(box) };
+    fit();
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    watch?.observe(grid);
+    return { update: () => applyToggles(box), destroy() { watch?.disconnect(); } };
   },
 };
 

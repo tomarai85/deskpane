@@ -80,12 +80,28 @@ test('upright, a widget wider than the columns keeps its area, so a 12 × 6 page
       sizes: [g.portraitSize({ w: 12, h: 6 }, 6), g.portraitSize({ w: 7, h: 6 }, 6), g.portraitSize({ w: 4, h: 3 }, 6)],
     };
   });
-  expect(r.lib).toEqual({ x: 0, y: 0, w: 5, h: 2 });
+  // the library card widens into the column it left empty, so the row ends at the screen's edge
+  expect(r.lib).toEqual({ x: 0, y: 0, w: 6, h: 2 });
   // before, the shortcuts were cut to 6 × 4 and the page stopped at row 6 of 12
   expect(r.keys).toEqual({ x: 0, y: 2, w: 6, h: 8 });
   expect(r.rows).toBe(12);
   expect(r.twelveKeys).toEqual({ x: 0, y: 2, w: 12, h: 4 });
   expect(r.sizes).toEqual([{ w: 6, h: 12 }, { w: 6, h: 7 }, { w: 4, h: 3 }]);
+});
+
+test('upright, a widget alone on its rows widens to the right edge; widgets that share a row keep their sizes', async ({ page }) => {
+  const r = await grid(page, (g) => {
+    // a music page: a player across most of the page, a clock and a forecast in the last four columns
+    const media = { x: 0, y: 0, w: 8, h: 6 }, clock = { x: 8, y: 0, w: 4, h: 2 }, forecast = { x: 8, y: 2, w: 4, h: 4 };
+    const keys = [0, 1, 2, 3].map((x) => ({ x, y: 0, w: 1, h: 1 }));
+    const six = g.portraitLayout([media, clock, forecast], 6);
+    const row = g.portraitLayout(keys, 6);
+    return { media: six.pos.get(media), clock: six.pos.get(clock), forecast: six.pos.get(forecast), lastKey: row.pos.get(keys[3]) };
+  });
+  expect(r.media).toEqual({ x: 0, y: 0, w: 6, h: 8 });
+  expect(r.clock).toEqual({ x: 0, y: 8, w: 6, h: 2 });
+  expect(r.forecast).toEqual({ x: 0, y: 10, w: 6, h: 4 });
+  expect(r.lastKey).toEqual({ x: 3, y: 0, w: 1, h: 1 });
 });
 
 test('an upright place stays inside the 6 × 12 upright grid, and a widget without one is left off', async ({ page }) => {
