@@ -3,7 +3,7 @@
 DeskPane turns a spare iPhone into an always-on desk panel for your computer. It is built from the iOS companion of
 [PhoneBox](https://github.com/ersinkoc/phonebox) (MIT) and shows the PhoneBox desktop agent's panel full screen.
 
-- **Try it:** [TestFlight public beta](https://testflight.apple.com/join/9BQYYgP9), iOS 15 or later.
+- **Try it:** [TestFlight public beta](https://testflight.apple.com/join/9BQYYgP9). The app runs on iOS 15 or later; installing it through TestFlight needs iOS 16 or later.
 - **Needs:** the free PhoneBox desktop agent, v0.10.2 or later, on your computer. Pair from the agent's settings:
   Wi-Fi & Tailscale > Pair a phone over Wi-Fi, then scan the QR code with DeskPane.
 - **Source:** the app is in [ios/PhoneBox](ios/PhoneBox). The rest of this repository is PhoneBox at v0.10.2 with small
