@@ -85,8 +85,9 @@ test('the editor shows the automatic upright layout, and the first move makes it
   await page.mouse.move(keys.x + keys.width / 2, keys.y + keys.height / 2 + row * 2, { steps: 6 });
   await page.mouse.up();
 
-  // the automatic places became the page's own, with the shortcuts two rows lower; landscape is untouched
-  expect(await saved(page)).toEqual({ upright: true, places: [{ x: 0, y: 0, w: 5, h: 2 }, { x: 0, y: 4, w: 6, h: 8 }] });
+  // the automatic places became the page's own, with the shortcuts two rows lower; landscape is untouched.
+  // The library card, alone on its rows, was widened to the right edge.
+  expect(await saved(page)).toEqual({ upright: true, places: [{ x: 0, y: 0, w: 6, h: 2 }, { x: 0, y: 4, w: 6, h: 8 }] });
   expect(await page.evaluate(() => cfg.pages[0].widgets.map(({ x, y, w, h }) => ({ x, y, w, h })))).toEqual([
     { x: 0, y: 0, w: 5, h: 2 }, { x: 0, y: 2, w: 12, h: 4 }]);
   await expect(page.locator('#canvas')).not.toHaveClass(/\bauto\b/);
@@ -225,17 +226,17 @@ test('starting the page\'s own layout keeps what fits on 6 × 12 and lists the r
   await expect(page.locator('#canvas .wb')).toHaveCount(7);
   expect(await page.locator('#canvas').evaluate((c) => +c.dataset.rows)).toBe(16);
 
-  // move A one column to the right
+  // A, alone on its rows, fills them; make it one column narrower
   const box = await page.locator('#canvas').boundingBox();
-  const a = await page.locator('#canvas .wb').first().boundingBox();
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  const rz = await page.locator('#canvas .wb').first().locator('.rz').boundingBox();
+  await page.mouse.move(rz.x + rz.width / 2, rz.y + rz.height / 2);
   await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2 + box.width / 6, a.y + a.height / 2, { steps: 6 });
+  await page.mouse.move(rz.x + rz.width / 2 - box.width / 6, rz.y + rz.height / 2, { steps: 6 });
   await page.mouse.up();
 
   expect(await saved(page)).toEqual({ upright: true, places: [
-    { x: 1, y: 0, w: 4, h: 2 }, { x: 0, y: 2, w: 4, h: 2 }, { x: 0, y: 4, w: 4, h: 2 },
-    { x: 0, y: 6, w: 4, h: 2 }, { x: 0, y: 8, w: 4, h: 2 }, { x: 0, y: 10, w: 4, h: 2 }, null] });
+    { x: 0, y: 0, w: 5, h: 2 }, { x: 0, y: 2, w: 6, h: 2 }, { x: 0, y: 4, w: 6, h: 2 },
+    { x: 0, y: 6, w: 6, h: 2 }, { x: 0, y: 8, w: 6, h: 2 }, { x: 0, y: 10, w: 6, h: 2 }, null] });
   // G did not fit: it is not lost but listed under the canvas
   await expect(page.locator('#canvas .wb')).toHaveCount(6);
   await expect(page.locator('#uprightOff button')).toHaveCount(1);
@@ -248,14 +249,14 @@ test('a widget that runs past row 12 when the page\'s own layout starts is short
   await page.goto('/settings/#pages');
   await expect(page.locator('#canvas .wb')).toHaveCount(4);
   const box = await page.locator('#canvas').boundingBox();
-  const a = await page.locator('#canvas .wb').first().boundingBox();
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  const rz = await page.locator('#canvas .wb').first().locator('.rz').boundingBox();
+  await page.mouse.move(rz.x + rz.width / 2, rz.y + rz.height / 2);
   await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2 + box.width / 6, a.y + a.height / 2, { steps: 6 });
+  await page.mouse.move(rz.x + rz.width / 2 - box.width / 6, rz.y + rz.height / 2, { steps: 6 });
   await page.mouse.up();
   // D packs to 6 × 8 at row 6 (rows 6-13); on the 6 × 12 layout it keeps its place with the 6 rows left
   expect(await saved(page)).toEqual({ upright: true, places: [
-    { x: 1, y: 0, w: 4, h: 2 }, { x: 0, y: 2, w: 4, h: 2 }, { x: 0, y: 4, w: 4, h: 2 }, { x: 0, y: 6, w: 6, h: 6 }] });
+    { x: 0, y: 0, w: 5, h: 2 }, { x: 0, y: 2, w: 6, h: 2 }, { x: 0, y: 4, w: 6, h: 2 }, { x: 0, y: 6, w: 6, h: 6 }] });
   await expect(page.locator('#uprightOff')).toBeHidden();
 });
 

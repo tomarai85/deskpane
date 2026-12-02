@@ -1921,17 +1921,21 @@ W.quotaring = {
     const prov = o.provider || 'claude', idx = Number(o.limit) || 0;
     const st = Q_STYLE[String(prov).split('@')[0]] || { color: '#94a3b8', logo: '●' };
     box.style.setProperty('--q', st.color);
-    const dial = dialEl(), label = h('div', 'g-label'), sub = h('div', 'g-sub');
+    // The label's parts are separate so a theme can put the window under the provider's name (iOSTheme.css does).
+    const name = h('span', 'g-name'), sep = h('span', 'g-sep'), win = h('span', 'g-win');
+    const dial = dialEl(), label = h('div', 'g-label', name, sep, win), sub = h('div', 'g-sub');
     box.append(dial, label, sub);
     let last = 0;
     const render = () => {
       const p = quotaProviders().find((x) => x.id === prov);
       const l = p?.limits?.[idx];
-      if (!l) { dial.set(0, '—'); label.textContent = `${st.logo} ${p?.name || prov}`; sub.textContent = D.quotas ? tp('No data') : tp('Waiting…'); return; }
+      if (!l) { dial.set(0, '—'); name.textContent = `${st.logo} ${p?.name || prov}`; sep.textContent = win.textContent = ''; sub.textContent = D.quotas ? tp('No data') : tp('Waiting…'); return; }
       const pace = paceInfo(l);
       dial.style.setProperty('--qc', l.percent >= 95 ? '#ef4444' : l.percent >= 80 ? '#f59e0b' : 'var(--q)');
       dial.set(l.percent, Math.round(l.percent), '%', pace?.elapsed);
-      label.textContent = `${st.logo} ${p.name} · ${quotaText(l.label)}`;
+      name.textContent = `${st.logo} ${p.name}`;
+      sep.textContent = ' · ';
+      win.textContent = quotaText(l.label);
       sub.textContent = fmtReset(l.resetsAt); // clock time in the phone's zone and language, then the time left
       sub.className = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
     };

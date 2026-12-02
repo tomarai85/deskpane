@@ -797,7 +797,8 @@ export function providersFor(o = {}) {
 export function renderStatus(el, o = {}) {
   const via = transport();
   const name = online ? (D.state?.host || 'PC') + (via === 'wifi' ? ' · ' + t('status.wiFi') : via === 'usb' ? ' · ' + t('status.usb') : '') : online === false ? t('panel.pcNotConnected') : t('panel.connecting');
-  const kids = [h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')), h('span', null, name)];
+  const host = h('span', null, name);
+  const kids = [h('span', 'dot ' + (online ? 'on' : online === false ? 'off' : '')), host];
   const bat = phoneBattery();
   if (bat) kids.push(h('span', 'sep', '·'), h('span', null, bat));
   for (const p of quotaProviders()) {
@@ -814,6 +815,8 @@ export function renderStatus(el, o = {}) {
   el.replaceChildren(...kids);
   // Too long for the widget: drop the quota summaries, the most dispensable part.
   while (el.scrollWidth > el.clientWidth + 1 && el.querySelector('.qm')) [...el.querySelectorAll('.qm')].pop().remove();
+  // Still too long (an upright phone): the computer's name ends in an ellipsis, so the battery and an update stay whole.
+  host.className = 'host';
 }
 
 // ---------------------------------------------------------------- shortcuts
