@@ -32,6 +32,8 @@ test('with More rows on a tablet on, the rows follow the tablet screen and match
       nexus9: g.gridForViewport(1024, 768, on),
       nexus9Upright: g.gridForViewport(768, 1024, on),
       nexus9Design: g.designGrid(768, 1024, on),
+      wideUpright: g.gridForViewport(800, 1280, on).cols,
+      ipadAir11Upright: g.gridForViewport(820, 1180, on).cols,
       wide: g.gridForViewport(1280, 800, on),
       hd: g.gridForViewport(1280, 720, on).rows,
       tall: g.gridForViewport(1200, 800, on).rows,
@@ -42,7 +44,8 @@ test('with More rows on a tablet on, the rows follow the tablet screen and match
   expect(r.phone).toEqual({ cols: 12, rows: 6, tablet: false, portrait: false });
   expect(r.phoneUpright).toEqual({ cols: 6, rows: 6, tablet: false, portrait: true });
   expect(r.nexus9).toEqual({ cols: 12, rows: 10, tablet: true, portrait: false });
-  expect(r.nexus9Upright).toEqual({ cols: 12, rows: 6, tablet: true, portrait: true });
+  expect(r.nexus9Upright).toEqual({ cols: 10, rows: 6, tablet: true, portrait: true });
+  expect([r.wideUpright, r.ipadAir11Upright]).toEqual([8, 8]); // the cells stay about square, so the page fills the screen
   expect(r.nexus9Design).toEqual({ cols: 12, rows: 10, tablet: true, portrait: false });
   expect(r.wide).toEqual({ cols: 12, rows: 8, tablet: true, portrait: false });
   expect([r.hd, r.tall]).toEqual([7, 9]); // the counts the editor's note gives as examples
