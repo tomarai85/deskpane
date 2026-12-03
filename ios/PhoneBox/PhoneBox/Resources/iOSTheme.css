@@ -160,11 +160,12 @@ body[data-theme="default"]::before {
   top: calc(30px + max(8px, env(safe-area-inset-top)));
 }
 
-/* The page dots sit above the home indicator, and the pages end above the dots as before. */
+/* The page dots sit on the edge of the home indicator's strip, centred on its top line, so 14 px stay clear between
+   the cards and the dots. A screen with no such strip keeps 12 px under the dots. */
 #dots:not(.pagebar) {
-  bottom: env(safe-area-inset-bottom);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) - 11px);
 }
 
 .page {
-  padding-bottom: calc(17px + env(safe-area-inset-bottom));
+  padding-bottom: calc(17px + max(12px, env(safe-area-inset-bottom)));
 }
