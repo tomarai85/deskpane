@@ -1,7 +1,8 @@
 /* The panel as an iPhone shows it, added by the iOS shell after the panel's own styles: iOS 26 Liquid Glass surfaces
    on the dark body, and sentence-case labels in the system font, where the Android panel uses spaced capitals. Only
-   the labels, the surfaces and the light behind the default theme change; layout and sizes stay the panel's. A widget
-   style chosen in the agent's appearance settings (flat, borderless, glass) still wins over the surface. */
+   the labels, the surfaces, the light behind the default theme and the cards' proportions change; the grid stays the
+   panel's. A widget style chosen in the agent's appearance settings (flat, borderless, glass) still wins over the
+   surface. */
 
 :root {
   --line: rgba(255, 255, 255, 0.13);
@@ -30,7 +31,7 @@ body[data-theme="default"]::before {
 }
 
 .card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts) {
-  border-radius: clamp(14px, 9cqmin, 26px);
+  border-radius: 21px;
 }
 
 .w-processes:not([data-widget-surface]) .proc:active {
@@ -208,4 +209,86 @@ body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
 
 .page {
   padding-bottom: calc(17px + max(12px, env(safe-area-inset-bottom)));
+}
+
+/* Proportions in the golden ratio (about 1.618): 8 px between cards, 13 px inside each card, 21 px corners, so a row
+   inside a card takes 8 px corners (21 - 13) and runs parallel to the card's own. A card's main number grows with
+   its card from 21 to 34 px, or to 55 px over a chart, under 13 px labels. */
+.w-quotas:not([data-widget-surface]) .q-card,
+.w-shortcuts:not([data-widget-surface]) .key {
+  border-radius: 21px;
+}
+
+.w-processes:not([data-widget-surface]) .proc {
+  border-radius: 13px;
+}
+
+.sess {
+  border-radius: 8px;
+}
+
+.w-stat {
+  padding: clamp(5px, 9cqh, 13px) clamp(8px, 7cqw, 13px);
+}
+
+.w-chart,
+.w-meters {
+  padding: 13px 13px 0;
+}
+
+.w-meters {
+  padding-bottom: 13px;
+}
+
+.w-chart canvas {
+  width: calc(100% + 26px);
+  margin: 5px -13px 0;
+}
+
+.w-sessions,
+.w-github,
+.w-command,
+.w-topprocs,
+.w-forecast {
+  padding: 13px;
+}
+
+.t-val b {
+  font-size: clamp(21px, 30cqh, 34px);
+}
+
+.s-main b {
+  font-size: clamp(21px, 23.6cqh, 55px);
+  font-weight: 400;
+}
+
+.gh-sec,
+.m-app {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.gh-sec {
+  font-size: 13px;
+}
+
+/* Titles in one quiet white: the colour of a widget stays in its data (lines, rings, bars), and a command that fails
+   still turns its title red. */
+.w-title,
+.t-label,
+.s-label {
+  color: rgba(235, 240, 248, 0.62);
+}
+
+.w-command.bad .w-title {
+  color: var(--c);
+}
+
+.t-val b,
+.s-main b,
+.q-pct,
+.g-val,
+.tp-i b,
+.p-pct {
+  font-variant-numeric: tabular-nums;
 }
