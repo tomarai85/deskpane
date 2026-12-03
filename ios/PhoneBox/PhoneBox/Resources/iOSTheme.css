@@ -292,3 +292,13 @@ body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
 .p-pct {
   font-variant-numeric: tabular-nums;
 }
+
+/* A tablet held sideways has cells about 1.6 times a phone's (the golden ratio), so iPhone-sized type sat small in
+   them. Its grid draws 1.272 times larger (the ratio's square root): type and cards grow by that, and each row is still
+   taller than a phone's. Upright, a tablet's page packs more rows, each about a phone's height, so it keeps its sizes,
+   and so does a phone, which is under 700 px on one side. */
+@media (min-width: 700px) and (min-height: 700px) and (orientation: landscape) {
+  .grid {
+    zoom: 1.272;
+  }
+}
