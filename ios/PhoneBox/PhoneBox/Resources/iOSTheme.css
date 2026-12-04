@@ -37,9 +37,9 @@ body[data-theme="default"]::before {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* Not on Note, Image, the Discord bar or a transparent Custom HTML: they keep their own look, and Image writes its
-   error on ::after. */
-.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts, .w-note, .w-image, .w-discord-bar, .bare-html)::after {
+/* Not on Note, Image, the Discord bar or a transparent Custom HTML: they keep their own look. Image writes its error
+   on ::after, and so does a control deck that lost its computer. */
+.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts, .w-note, .w-image, .w-discord-bar, .bare-html, .deck-offline)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -67,6 +67,8 @@ body[data-theme="default"]::before {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
 }
 
+/* The theme is added inline, where the panel's text size setting (appearance.js) does not reach, so each size here
+   takes the widget's --widget-font-scale itself. */
 .w-title,
 .s-label,
 .g-label {
@@ -77,13 +79,13 @@ body[data-theme="default"]::before {
 
 .w-title,
 .s-label {
-  font-size: 13px;
+  font-size: calc(13px * var(--widget-font-scale, 1));
 }
 
 .t-label {
   letter-spacing: 0.02em;
   font-weight: 600;
-  font-size: clamp(10px, 12cqh, 13px);
+  font-size: calc(clamp(10px, 12cqh, 13px) * var(--widget-font-scale, 1));
 }
 
 /* A label takes two lines rather than losing its end. A quota ring puts the provider on the first and its window
@@ -92,7 +94,7 @@ body[data-theme="default"]::before {
   white-space: normal;
   text-align: center;
   line-height: 1.15;
-  font-size: clamp(10px, 6.4cqh, 13px);
+  font-size: calc(clamp(10px, 6.4cqh, 13px) * var(--widget-font-scale, 1));
 }
 
 .w-quotaring .g-label {
@@ -158,6 +160,44 @@ body[data-theme="default"]::before {
 
 #wake {
   top: calc(30px + max(8px, env(safe-area-inset-top)));
+}
+
+/* With the controls at the top (Settings › Display), the dots, the page bar and the page title start below the notch
+   too, and the pages end above the home indicator. */
+body.controls-top #dots {
+  top: env(safe-area-inset-top);
+}
+
+body.controls-top #dots.pagebar:not(.pb-vertical) {
+  top: calc(6px + env(safe-area-inset-top));
+}
+
+body.controls-top #ptitle {
+  top: calc(34px + env(safe-area-inset-top));
+}
+
+body.controls-top .page {
+  padding-top: calc(17px + env(safe-area-inset-top));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+/* A page bar docked at the top takes the strip below the notch, and the pages the rest. */
+body.pagebar-docked.controls-top #dots.pagebar:not(.pb-vertical) {
+  top: env(safe-area-inset-top);
+}
+
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) #pager {
+  margin-top: calc(var(--pb-h) + env(safe-area-inset-top));
+}
+
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) #pager,
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
+  height: calc(100vh - var(--pb-h) - env(safe-area-inset-top));
+}
+
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
+  padding-top: 17px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
 }
 
 /* The page dots sit on the edge of the home indicator's strip, centred on its top line, so 14 px stay clear between
