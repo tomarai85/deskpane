@@ -254,11 +254,11 @@ body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
 }
 
 .t-val b {
-  font-size: clamp(21px, 30cqh, 34px);
+  font-size: calc(clamp(21px, 30cqh, 34px) * var(--widget-font-scale, 1));
 }
 
 .s-main b {
-  font-size: clamp(21px, 23.6cqh, 55px);
+  font-size: calc(clamp(21px, 23.6cqh, 55px) * var(--widget-font-scale, 1));
   font-weight: 400;
 }
 
@@ -269,7 +269,7 @@ body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
 }
 
 .gh-sec {
-  font-size: 13px;
+  font-size: calc(13px * var(--widget-font-scale, 1));
 }
 
 /* Titles in one quiet white: the colour of a widget stays in its data (lines, rings, bars), and a command that fails
