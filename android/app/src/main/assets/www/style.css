@@ -94,8 +94,9 @@ button { font: inherit; color: inherit; background: none; border: 0; }
   overscroll-behavior-x: none;
 }
 #pager::-webkit-scrollbar { display: none; }
-#pager { transition: opacity .32s ease, filter .32s ease; }
-#pager.fade { opacity: 0; filter: blur(8px); }
+/* A page further than the next one fades in as the shown one fades out (showPage in main.js): out quickly, in gently. */
+#pager { transition: opacity .24s cubic-bezier(0, 0, .2, 1); }
+#pager.fade { opacity: 0; transition: opacity .16s cubic-bezier(.4, 0, 1, 1); }
 .page {
   flex: 0 0 100vw;
   height: 100vh;

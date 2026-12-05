@@ -2202,7 +2202,13 @@ const pageWidth = () => pager.clientWidth || window.innerWidth;
 export function goPage(i, instant = false) {
   i = Math.max(0, Math.min(pages.length - 1, i));
   if (curPage >= 0 && i !== curPage && pagePaused) setPagePaused(false, { feedback: false, resume: false });
-  if (!instant) { pager.scrollTo({ left: i * pageWidth(), behavior: 'smooth' }); return; }
+  if (!instant) {
+    // snapping paused for a jump just before comes back first: coming back during the slide would stop it where it is
+    clearTimeout(snapTimer);
+    pager.style.scrollSnapType = '';
+    pager.scrollTo({ left: i * pageWidth(), behavior: 'smooth' });
+    return;
+  }
   // scroll-snap-stop: always would stop a programmatic jump at the next page, so snapping is paused for the jump.
   pager.style.scrollSnapType = 'none';
   pager.scrollLeft = i * pageWidth();
@@ -2211,11 +2217,37 @@ export function goPage(i, instant = false) {
   snapTimer = setTimeout(() => (pager.style.scrollSnapType = ''), 120);
 }
 
+let fadeTimer = 0;
+/** The page a slide or a fade is on its way to (-1: none), so a next page asked for meanwhile counts from it. */
+let headingTo = -1;
+const aimedAt = () => (headingTo >= 0 ? headingTo : curPage);
+/** Moves to page i as a person sees a page change: one within a page and a half slides in, and one further away
+ *  fades in as the shown one fades out, so nothing cuts from one page to another. A fade's jump happens only if
+ *  keep() still holds. */
+export function showPage(i, keep = () => true) {
+  i = Math.max(0, Math.min(pages.length - 1, i));
+  clearTimeout(fadeTimer); // a newer change replaces a fade under way
+  pager.classList.remove('fade');
+  const at = pager.scrollLeft / pageWidth();
+  if (i === curPage && Math.abs(i - at) < 0.01) { headingTo = -1; return; }
+  headingTo = i;
+  clearTimeout(restTimer); // the move starting now decides when the pager rests
+  if (Math.abs(i - at) <= 1.5) { goPage(i); return; }
+  pager.scrollTo({ left: pager.scrollLeft, behavior: 'instant' }); // a slide under way stops: the fade replaces it
+  pager.classList.add('fade');
+  fadeTimer = setTimeout(() => {
+    pager.classList.remove('fade');
+    if (keep()) { goPage(i, true); return; }
+    headingTo = -1;
+    if (restDue) restSoon();
+  }, 160);
+}
+
 export function gotoPageRef(ref) {
   const n = resolvePage(ref);
   if (n < 0) return -1;
   lastTouch = Date.now();
-  goPage(n, Math.abs(n - curPage) > 1);
+  showPage(n);
   return n;
 }
 
@@ -2224,7 +2256,7 @@ export function gotoPageRef(ref) {
 export function stepPage(dir) {
   if (PREVIEW || pages.length < 2) return;
   lastTouch = Date.now();
-  goPage(curPage + (dir === 'prev' ? -1 : 1), true);
+  showPage(aimedAt() + (dir === 'prev' ? -1 : 1));
 }
 
 let procsSort = 'cpu';
@@ -2285,7 +2317,7 @@ export function requestPage(d) {
     // the rule ended and came back before its "back" ran: just stay
     const back = navQueue.find((r) => r.kind === 'back' && r.rule === rule);
     navQueue = navQueue.filter((r) => r.rule !== rule);
-    if (back && ruleHold?.rule === rule && curPage === ruleHold.page) { ruleHold.at = Date.now(); return pump(); }
+    if (back && ruleHold?.rule === rule && aimedAt() === ruleHold.page) { ruleHold.at = Date.now(); return pump(); }
   }
   navQueue.push({ kind: 'goto', rule, name: d.name || null, detail: d.detail || '', page, hold: !!(d.hold && rule),
     priority: d.priority ?? 5, countdown: d.countdown, at: Date.now() });
@@ -2312,21 +2344,14 @@ function idleDue() {
   const idle = idleLimit();
   if (!(idle > 0)) return false;
   const maxHold = (dsp().holdMaxMin ?? 30) * 60_000;
-  const held = ruleHold && curPage === ruleHold.page && (!maxHold || Date.now() - ruleHold.at < maxHold);
+  const held = ruleHold && aimedAt() === ruleHold.page && (!maxHold || Date.now() - ruleHold.at < maxHold);
   return !held && Date.now() - Math.max(lastTouch, lastNav) > idle * 1000
     && (curPage !== homeIndex() || !!sheet || !$('overview').hidden);
 }
 
 function softGo(i) {
-  if (i === curPage) return;
-  if (Math.abs(i - curPage) === 1) { goPage(i); return; }
-  pager.classList.add('fade');
   const pausedBefore = pagePaused; // the Back key goes home through here while paused, and that must still work
-  setTimeout(() => {
-    pager.classList.remove('fade');
-    if (pagePaused && !pausedBefore) return; // paused during the fade: this automatic switch is dropped
-    goPage(i, true);
-  }, 320);
+  showPage(i, () => !(pagePaused && !pausedBefore)); // paused during the fade: this automatic switch is dropped
 }
 
 function perform(req) {
@@ -2334,7 +2359,7 @@ function perform(req) {
   navCount = null;
   if (req.kind === 'goto') {
     // a rule taking over another rule's page inherits where that one came from
-    const from = ruleHold && curPage === ruleHold.page ? ruleHold.from : curPage;
+    const from = ruleHold && aimedAt() === ruleHold.page ? ruleHold.from : aimedAt();
     navQueue = navQueue.filter((r) => r.kind !== 'back'); // whatever was going back is replaced by this
     if (req.hold) ruleHold = { rule: req.rule, name: req.name, page: req.page, from, at: Date.now(), priority: req.priority };
     else if (ruleHold && req.page !== ruleHold.page) ruleHold = null;
@@ -2342,7 +2367,7 @@ function perform(req) {
   } else if (req.kind === 'back') {
     const h = ruleHold;
     ruleHold = null;
-    if (h && curPage === h.page && h.from !== h.page) softGo(h.from);
+    if (h && aimedAt() === h.page && h.from !== h.page) softGo(h.from);
   } else {
     ruleHold = null;
     closeSheet(); closeOverview();
@@ -2366,7 +2391,7 @@ function dismiss(req) {
 }
 
 function nextRequest() {
-  const hold = ruleHold && curPage === ruleHold.page ? ruleHold : null;
+  const hold = ruleHold && aimedAt() === ruleHold.page ? ruleHold : null;
   // the rule ended after you moved on: its hold is over, so coming back to that page later does not undo it
   if (ruleHold && !hold && navQueue.some((r) => r.kind === 'back' && r.rule === ruleHold.rule)) ruleHold = null;
   navQueue = navQueue.filter((r) => (r.kind === 'back' ? hold && hold.rule === r.rule : r.kind === 'home' ? idleDue() : true));
@@ -2486,6 +2511,20 @@ export function flashTitle() {
   showPageName(curPage);
 }
 
+// The dots and the page name follow a swipe at once; the widgets of the pages it brought near are updated once the
+// pager rests, so no widget redraws while the pages move.
+let restTimer = 0, restDue = false;
+function restSoon() {
+  clearTimeout(restTimer);
+  restTimer = setTimeout(onRest, 120);
+}
+function onRest() {
+  restDue = false;
+  headingTo = -1;
+  setActive();
+  if (pageOf('procs')) loadProcs();
+  watchMedia(true);
+}
 export function onScroll() {
   const p = Math.round(pager.scrollLeft / pageWidth());
   if (p === curPage) return;
@@ -2494,12 +2533,14 @@ export function onScroll() {
   if (prev >= 0 && pagePaused) setPagePaused(false, { feedback: false, resume: false });
   updateDots();
   flashTitle();
-  setActive();
   if (sheet) closeSheet();
-  if (pageOf('procs')) loadProcs();
-  watchMedia(true);
+  restDue = true;
+  restSoon();
 }
-pager.addEventListener('scroll', onScroll, { passive: true });
+pager.addEventListener('scroll', () => {
+  if (restDue) restSoon();
+  onScroll();
+}, { passive: true });
 
 export function openOverview() {
   haptic();
@@ -2709,7 +2750,7 @@ $('dots').addEventListener('click', (e) => {
   if (e.target.closest('.page-pause, .page-all')) return;
   const dot = e.target.closest('.dot');
   const i = dot ? +dot.dataset.i : -1;
-  if (i >= 0 && i !== curPage && i < pages.length) { haptic(); goPage(i, Math.abs(i - curPage) > 1); return; }
+  if (i >= 0 && i !== curPage && i < pages.length) { haptic(); showPage(i); return; }
   openOverview();
 });
 
@@ -2777,10 +2818,10 @@ function finishSwipe(x, y) {
   if (dt < 700 && Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
     if (dx < 0 && swipeStartPage === pages.length - 1 && curPage === pages.length - 1) {
       haptic();
-      goPage(0, true);
+      showPage(0);
     } else if (dx > 0 && swipeStartPage === 0 && curPage === 0) {
       haptic();
-      goPage(pages.length - 1, true);
+      showPage(pages.length - 1);
     }
   }
 }
@@ -2849,8 +2890,9 @@ window.onAndroidKey = (k) => {
   recordInteraction();
   if (wasNight) return;
   if (!$('overview').hidden) closeOverview();
-  if (k === 'next') goPage(curPage + 1 >= pages.length ? 0 : curPage + 1, true);
-  else if (k === 'prev') goPage(curPage - 1 < 0 ? pages.length - 1 : curPage - 1, true);
+  const from = aimedAt();
+  if (k === 'next') showPage(from + 1 >= pages.length ? 0 : from + 1);
+  else if (k === 'prev') showPage(from - 1 < 0 ? pages.length - 1 : from - 1);
 };
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
@@ -2874,7 +2916,7 @@ window.onAndroidBack = () => {
   if (closeSessionDetails()) return;
   if (!$('overview').hidden) closeOverview();
   else if (sheet) closeSheet();
-  else if (curPage !== homeIndex()) goPage(homeIndex(), true);
+  else if (curPage !== homeIndex()) showPage(homeIndex());
   else openOverview();
 };
 window.addEventListener('resize', () => { buildLayout(); goPage(curPage, true); fitPageBar(); });

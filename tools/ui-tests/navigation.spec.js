@@ -27,6 +27,11 @@ test('navigation fixture configuration survives delayed default initialization',
 });
 
 const activeDot = (page) => page.locator('#dots i').evaluateAll((d) => d.findIndex((x) => x.classList.contains('on')));
+// An arrow key slides to the next page in real time, which the mocked clock does not drive: wait until it lands.
+const landOn = (page, n) => expect.poll(() => page.evaluate(() => {
+  const p = document.getElementById('pager');
+  return [Math.round(p.scrollLeft / p.clientWidth * 100) / 100, [...document.querySelectorAll('#dots i')].findIndex((x) => x.classList.contains('on'))];
+})).toEqual([n, n]);
 // fastForward fires each due timer at most once per call, so the panel's 250 ms and 1 s timers are stepped through
 async function step(page, ms) { for (let t = 0; t < ms; t += 250) await page.clock.fastForward(250); }
 async function stepUntil(page, fn, max = 10_000) {
@@ -54,10 +59,12 @@ test('a page opened later by hand is not undone by a rule that ended while you w
   await holdThree(page);
   await stepUntil(page, async () => (await activeDot(page)) === 2);
   await page.keyboard.press('ArrowRight');
+  await landOn(page, 3);
   await emit(page, 'back', { rule: 'r1' });
   await step(page, 30_000);
   expect(await activeDot(page)).toBe(3);
   await page.keyboard.press('ArrowLeft');
+  await landOn(page, 2);
   await step(page, 40_000);
   expect(await activeDot(page)).toBe(2);
 });
@@ -86,7 +93,7 @@ test('a notification whose countdown is an object is shown, and the next event s
 test('page pause button and dots hold block idle return and rule switches with 2s overlay', async ({ page }) => {
   await show(page, { idleReturnSec: 30 });
   await page.keyboard.press('ArrowRight');
-  expect(await activeDot(page)).toBe(1);
+  await landOn(page, 1);
 
   const dots = page.locator('#dots');
   const pauseBtn = page.getByRole('button', { name: 'Pause page switching' });
@@ -140,7 +147,7 @@ test('page pause button and dots hold block idle return and rule switches with 2
 test('switching to another page automatically clears page pause', async ({ page }) => {
   await show(page, { idleReturnSec: 30 });
   await page.keyboard.press('ArrowRight');
-  expect(await activeDot(page)).toBe(1);
+  await landOn(page, 1);
 
   const dots = page.locator('#dots');
   const pauseBtn = page.getByRole('button', { name: 'Pause page switching' });
@@ -151,7 +158,7 @@ test('switching to another page automatically clears page pause', async ({ page 
 
   // Manually navigating to another page clears the pause without requiring another tap.
   await page.keyboard.press('ArrowRight');
-  expect(await activeDot(page)).toBe(2);
+  await landOn(page, 2);
   await expect(pauseBtn).toHaveAttribute('aria-pressed', 'false');
   await expect(dots).not.toHaveClass(/\bpaused\b/);
 

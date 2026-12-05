@@ -86,7 +86,8 @@ test('hidden: no dots on screen, the pages keep the whole screen, and the volume
   expect(box.h).toBe(400);
   await page.evaluate(() => window.onAndroidKey('next'));
   await expect.poll(() => activeDot(page)).toBe(1);
-  // a long press on an empty spot opens the overview of all pages
+  // the next page slides in; once it rests, a long press on an empty spot opens the overview of all pages
+  await expect.poll(() => page.evaluate(() => { const p = document.getElementById('pager'); return p.scrollLeft === p.clientWidth; })).toBe(true);
   const empty = await page.locator('.page').nth(1).boundingBox();
   await page.mouse.move(empty.x + empty.width - 10, empty.y + empty.height - 10);
   await page.mouse.down();

@@ -690,7 +690,9 @@ for (const [zone, noon] of [['America/New_York', '2026-11-09T12:00:00-05:00'], [
     // The first widgets belong to built-in defaults; wait for the demo's full page list before navigating.
     await expect.poll(() => page.locator('#dots i').count()).toBeGreaterThan(10);
     await expect(page.locator('body')).not.toHaveClass(/night/);
-    const planner = await page.locator('#dots i').count() - 4; // Planner is the 5th page from the end of the demo
+    // A page is drawn only when the pager comes to rest on or next to it, so go to the page that holds the agenda.
+    const planner = await page.locator('#pager > .page').evaluateAll((ps) => ps.findIndex((p) => p.querySelector('.w-agenda')));
+    expect(planner).toBeGreaterThan(0);
     for (let i = 0; i < planner; i++) await page.keyboard.press('ArrowRight');
     const heading = page.locator('.ag-day, .ag-row').filter({ hasText: /Release day|^(Today|Tomorrow)$/ });
     await expect(page.locator('.ag-row', { hasText: 'Release day' })).toBeVisible();
