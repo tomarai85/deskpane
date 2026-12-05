@@ -1945,21 +1945,20 @@ export function runUpdate(m, kind, background = false) {
   try { m.inst.update?.(kind, background); } catch (e) { console.warn(m.ctx.w.type, e); }
 }
 
-/** Delivers fresh data to the widgets on the visible pages; the others catch up when they come into view. */
+/** Delivers fresh data to the widgets on the shown page. The pages beside it catch up when a finger touches the pager,
+ *  before a move to them, or once the pager rests (setActive), so they are drawn once instead of on every update. */
 export function emit(kind, alarmsOnly = false) {
-  const act = activeSet();
   for (const m of mounted) {
     if (!m.def.needs.includes(kind)) continue;
     if (alarmsOnly) { if (m.def.always && kind === 'tick') runUpdate(m, kind, true); continue; }
     // alarms (timer, pomodoro) must go off on whatever page is showing, so those widgets get every tick
-    if (act.has(m.pi)) runUpdate(m, kind);
+    if (m.pi === curPage) runUpdate(m, kind);
     else if (m.def.always && kind === 'tick') runUpdate(m, kind, true);
     else m.dirty = true;
   }
 }
 
-export function setActive(all = false) {
-  const act = activeSet();
+export function setActive(all = false, act = activeSet()) {
   for (const m of mounted) {
     if ((m.dirty || all) && act.has(m.pi)) {
       m.dirty = false;
@@ -2232,12 +2231,12 @@ export function showPage(i, keep = () => true) {
   if (i === curPage && Math.abs(i - at) < 0.01) { headingTo = -1; return; }
   headingTo = i;
   clearTimeout(restTimer); // the move starting now decides when the pager rests
-  if (Math.abs(i - at) <= 1.5) { goPage(i); return; }
+  if (Math.abs(i - at) <= 1.5) { setActive(false, new Set([i])); goPage(i); return; }
   pager.scrollTo({ left: pager.scrollLeft, behavior: 'instant' }); // a slide under way stops: the fade replaces it
   pager.classList.add('fade');
   fadeTimer = setTimeout(() => {
     pager.classList.remove('fade');
-    if (keep()) { goPage(i, true); return; }
+    if (keep()) { setActive(false, new Set([i])); goPage(i, true); return; }
     headingTo = -1;
     if (restDue) restSoon();
   }, 160);
@@ -2799,6 +2798,7 @@ pager.addEventListener('touchstart', (e) => {
   swipeStartTime = Date.now();
   swipeLastX = swipeStartX; swipeLastY = swipeStartY;
   swipeTracking = true;
+  if (!restDue) setActive(); // the pages a swipe may bring in, drawn before they move
 }, { passive: true });
 
 // the last place the finger was seen, for a swipe whose end comes as a touchcancel (#651)

@@ -3,7 +3,7 @@ import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
-import { every } from './helpers.js';
+import { every, setText } from './helpers.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -332,11 +332,12 @@ W.stat = {
           recent = recent.filter(([t]) => t > at - 10_000 && t <= at);
           v = String(Math.round(recent.reduce((sum, [, load]) => sum + load, 0) / recent.length));
         }
-        val.textContent = v;
-        unit.textContent = u;
+        setText(val, v);
+        setText(unit, u);
         const pctVal = m.pct?.(s);
-        lbl.textContent = pctVal != null && m.label === 'RAM' ? `${tp('RAM')} (${Math.round(pctVal)}%)` : tp(m.label);
-        sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
+        setText(lbl, pctVal != null && m.label === 'RAM' ? `${tp('RAM')} (${Math.round(pctVal)}%)` : tp(m.label));
+        const note = m.sub?.(s) || ' ';
+        if (sub.textContent !== note) sub.replaceChildren(h('bdi', null, note));
         chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: m.max(s) }]);
       },
     };

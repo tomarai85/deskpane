@@ -2,6 +2,9 @@ import { $, LOCALE, cfg, h, ringSvg, safeFetch, sizeCanvas, store } from '../mai
 
 // ---------------------------------------------------------------- more widgets: helpers
 export const inflight = {};
+
+/** Writes text only when it differs: an unchanged write still replaces the text and makes the page lay out again. */
+export const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 /** fetch() + JSON with a localStorage cache; returns stale data when offline. */
 export function cached(key, url, maxAgeMs) {
   const c = store.get('nc:' + key, null);
