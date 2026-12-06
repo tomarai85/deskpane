@@ -1932,15 +1932,17 @@ W.quotaring = {
     const render = () => {
       const p = quotaProviders().find((x) => x.id === prov);
       const l = p?.limits?.[idx];
-      if (!l) { dial.set(0, '—'); name.textContent = `${st.logo} ${p?.name || prov}`; sep.textContent = win.textContent = ''; sub.textContent = D.quotas ? tp('No data') : tp('Waiting…'); return; }
+      if (!l) { dial.set(0, '—'); setText(name, `${st.logo} ${p?.name || prov}`); setText(sep, ''); setText(win, ''); setText(sub, D.quotas ? tp('No data') : tp('Waiting…')); return; }
       const pace = paceInfo(l);
-      dial.style.setProperty('--qc', l.percent >= 95 ? '#ef4444' : l.percent >= 80 ? '#f59e0b' : 'var(--q)');
+      const qc = l.percent >= 95 ? '#ef4444' : l.percent >= 80 ? '#f59e0b' : 'var(--q)';
+      if (dial.style.getPropertyValue('--qc') !== qc) dial.style.setProperty('--qc', qc);
       dial.set(l.percent, Math.round(l.percent), '%', pace?.elapsed);
-      name.textContent = `${st.logo} ${p.name}`;
-      sep.textContent = ' · ';
-      win.textContent = quotaText(l.label);
-      sub.textContent = fmtReset(l.resetsAt); // clock time in the phone's zone and language, then the time left
-      sub.className = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
+      setText(name, `${st.logo} ${p.name}`);
+      setText(sep, ' · ');
+      setText(win, quotaText(l.label));
+      setText(sub, fmtReset(l.resetsAt)); // clock time in the phone's zone and language, then the time left
+      const cls = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
+      if (sub.className !== cls) sub.className = cls;
     };
     return { update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); } };
   },

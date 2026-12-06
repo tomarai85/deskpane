@@ -53,8 +53,11 @@ export const lines = (v, d) => (Array.isArray(v) ? v : typeof v === 'string' ? v
 export function dialEl() {
   const dial = h('div', 'g-dial'), val = h('div', 'g-val');
   dial.append(val);
-  let svg = null;
+  let svg = null, drawn = null;
   dial.set = (pct, text, unit, elapsed) => {
+    const key = [pct, text, unit, elapsed].join('|');
+    if (key === drawn) return; // the same ring: nothing to redraw
+    drawn = key;
     if (svg) svg.remove();
     dial.insertAdjacentHTML('afterbegin', ringSvg(pct, elapsed)); // numbers only
     svg = dial.firstElementChild;

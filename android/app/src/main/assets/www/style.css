@@ -654,9 +654,9 @@ body.offline .w-media.phone-song .offline-msg { display: none; }
 .sess.waiting .st { background: #ef4444; box-shadow: 0 0 10px #ef4444; }
 .sess.idle { opacity: .62; }
 /* The pulses are not CSS animations: a running animation makes the browser draw a frame on every display refresh (120 a
-   second on a 120 Hz phone) for as long as it is on screen. main.js flips beat-2 .. beat-4 on <html> instead, from its 250 ms tick
-   and only while something that pulses is shown, so the panel draws a frame only when a pulse changes. The beat has two
-   steps, a little less smooth than a fade and far cheaper. */
+   second on a 120 Hz phone) for as long as it is on screen. main.js flips beat-2 .. beat-4 on <html> instead, with its
+   one-second tick and only while something that pulses is shown, so a pulse changes in the frame the per-second text
+   changes in. The beat has two steps, a little less smooth than a fade and far cheaper. */
 html.beat-3 .sess.busy .st, html.beat-4 .sess.shell .st, html.beat-2 .sess.waiting .st, html.beat-2 .ls-dot.on { opacity: .35; }
 .sess .tl { font-size: 12px; width: 14px; text-align: center; flex: 0 0 14px; }
 .sess .tl.claude { color: #d97757; }

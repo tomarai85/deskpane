@@ -401,23 +401,31 @@ W.chart = {
       box.append(note);
     }
     if (keys.includes('cpu') || keys.includes('ram')) bindProcessLink(box, keys.includes('cpu') ? 'cpu' : 'mem');
+    let shown = null; // the numbers on the card now
     return {
       update() {
         const s = D.state;
         if (!s) return;
         if (single) {
           const [v, u] = metricText(single, s);
-          main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', single.sub?.(s) ? h('span', 'chip', h('bdi', null, single.sub(s))) : ''));
-          head.lastChild.textContent = single.title?.(s) || '';
+          const note = single.sub?.(s) || '';
+          if (shown !== v + '\u0000' + u + '\u0000' + note) {
+            shown = v + '\u0000' + u + '\u0000' + note;
+            main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', note ? h('span', 'chip', h('bdi', null, note)) : ''));
+          }
+          setText(head.lastChild, single.title?.(s) || '');
         } else {
-          main.replaceChildren(...keys.map((k) => {
-            const mm = METRICS[k];
-            const [v, u] = metricText(mm, s);
-            const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : tp(mm.label) + ' '), h('b', null, v + ' ' + u));
-            e.style.color = color(mm.color);
-            return e;
-          }));
-          head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
+          const texts = keys.map((k) => { const [v, u] = metricText(METRICS[k], s); return v + ' ' + u; });
+          if (shown !== texts.join('\u0000')) {
+            shown = texts.join('\u0000');
+            main.replaceChildren(...keys.map((k, i) => {
+              const mm = METRICS[k];
+              const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : tp(mm.label) + ' '), h('b', null, texts[i]));
+              e.style.color = color(mm.color);
+              return e;
+            }));
+          }
+          setText(head.lastChild, isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '');
         }
         chart(canvas, keys.map((k) => ({ data: hist[METRICS[k].hist || k], color: color(METRICS[k].color), max: METRICS[k].max(s) })), { grid: true });
       },
@@ -1867,10 +1875,12 @@ W.command = {
       try {
         res = await api(`/widget/${encodeURIComponent(page.id)}/${encodeURIComponent(w.id)}${force ? '?force=true' : ''}`, 'GET', 4000);
         const text = res.output ?? '';
-        out.textContent = text || (res.running ? t('w.running') : t('w.noOutput'));
-        const short = text.length <= 14 && !text.includes('\n');
-        out.classList.toggle('big', short);
-        fit();
+        const shown = text || (res.running ? t('w.running') : t('w.noOutput'));
+        if (out.textContent !== shown) {
+          out.textContent = shown;
+          out.classList.toggle('big', text.length <= 14 && !text.includes('\n'));
+          fit();
+        }
         box.classList.toggle('bad', res.ok === false);
         if (!res.running) box.classList.remove('busy');
       } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; box.classList.remove('busy'); }
@@ -1889,7 +1899,7 @@ W.command = {
     box.addEventListener('click', () => { haptic(); last = Date.now(); box.classList.add('busy'); load(true).then(() => setTimeout(() => load(false), 1500)); });
     return {
       update() {
-        if (res?.at) foot.textContent = (res.running ? 'refreshing · ' : '') + ago(res.at) + (res.durationMs ? ` · ${Math.round(res.durationMs)} ms` : '');
+        if (res?.at) setText(foot, (res.running ? 'refreshing · ' : '') + ago(res.at) + (res.durationMs ? ` · ${Math.round(res.durationMs)} ms` : ''));
         if (!online || Date.now() - last < (res?.running || !res?.at ? 2000 : 5000)) return;
         last = Date.now();
         load(false);

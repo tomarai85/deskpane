@@ -4,7 +4,7 @@
 import { designGrid, gridForViewport, placeWidget, portraitLayout, uprightPlace, UPRIGHT_COLS, UPRIGHT_ROWS, widgetsOnGrid } from './grid.js';
 import { W } from './registry.js';
 import './appearance.js';
-import { cached } from './widgets/helpers.js';
+import { cached, setText } from './widgets/helpers.js';
 import './widgets/basic.js';
 import './widgets/stack.js';
 import './widgets/time.js';
@@ -517,16 +517,28 @@ export function toast(msg, kind = '', title = '', seconds = 2.6) {
 }
 
 // ---------------------------------------------------------------- charts
+// A canvas's size as last laid out, kept by a ResizeObserver: reading clientWidth while drawing made the browser lay the
+// page out again after each widget's text change, once for every chart on the page every second.
+const canvasSizes = new WeakMap();
+const canvasWatch = typeof ResizeObserver === 'function'
+  ? new ResizeObserver((all) => { for (const e of all) canvasSizes.set(e.target, [e.target.clientWidth, e.target.clientHeight]); }) : null;
+function canvasSize(c) {
+  let size = canvasSizes.get(c);
+  if (!size || !canvasWatch) { size = [c.clientWidth, c.clientHeight]; canvasSizes.set(c, size); canvasWatch?.observe(c); }
+  return size;
+}
+
 export function sizeCanvas(c) {
   const dpr = window.devicePixelRatio || 1;
-  const w = Math.max(1, Math.round(c.clientWidth * dpr)), hh = Math.max(1, Math.round(c.clientHeight * dpr));
+  const [cw, ch] = canvasSize(c);
+  const w = Math.max(1, Math.round(cw * dpr)), hh = Math.max(1, Math.round(ch * dpr));
   if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
   return [c.getContext('2d'), w, hh, dpr];
 }
 
 /** Draws series as area charts. series: [{ data, color, max }] */
 export function chart(canvas, series, opts = {}) {
-  if (!canvas.clientWidth) return;
+  if (!canvasSize(canvas)[0]) return;
   const [g, w, hh, dpr] = sizeCanvas(canvas);
   g.clearRect(0, 0, w, hh);
   if (opts.grid) {
@@ -3023,9 +3035,15 @@ export function isNight(now) {
   return a <= b ? t >= a && t < b : t >= a || t < b;
 }
 
+function drawNightClock(now) {
+  setText($('nClock'), fmtNightClock(now));
+  setText($('nDate'), now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' }));
+}
+
 export function setNight(on) {
   if (on === nightOn) return;
   nightOn = on;
+  if (on) drawNightClock(new Date());
   document.body.classList.toggle('night', on);
   applyBrightness(true);
 }
@@ -3205,8 +3223,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) undi
 export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
   const now = new Date();
-  $('nClock').textContent = fmtNightClock(now);
-  $('nDate').textContent = now.toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' });
+  if (nightOn) drawNightClock(now); // nothing to write while the night screen is hidden: setNight draws it as it shows
   if (aodOn && nightOn) renderAodWeather();
   const nowMs = now.getTime();
   const touching = isTouching(nowMs);
@@ -3220,7 +3237,7 @@ export function tick() {
   applyBurnIn();
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
   applyPageBar();
-  if (!nightOn) { emit('tick'); updatePhotoBg(); }
+  if (!nightOn) { if (!idle()) beat(); emit('tick'); updatePhotoBg(); } // the beat first, while the layout is still clean
   // AOD can stay up for hours: a timer or Pomodoro set before it must still go off (alarmWake lights the screen)
   else if (aodOn) emit('tick', true);
   setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
@@ -3401,8 +3418,9 @@ function wakeRender() {
   // stopped before the hidden check below, because the phone may have left the network and hidden the button meanwhile
   if (!waking && wakeTicker) { clearInterval(wakeTicker); wakeTicker = 0; }
   const offline = document.body.classList.contains('offline');
-  box.hidden = !(offline && wakeAvailable());
-  if (box.hidden) return;
+  const hide = !(offline && wakeAvailable());
+  if (box.hidden !== hide) box.hidden = hide;
+  if (hide) return;
   const btn = box.querySelector('button');
   btn.textContent = t(waking ? 'panel.waking' : 'panel.wake');
   btn.disabled = waited < WAKE_COOLDOWN_MS;
@@ -3546,10 +3564,11 @@ export async function poll() {
 
 // The status pulses (session dots, OBS LED, on-air sign, dictation mic, radio equalizer) are stepped here, not by CSS animations:
 // an animation that never ends makes the browser draw a frame on every display refresh while it is on screen, and for these
-// that cost the panel 50 to 100 percentage points of a core each on a 120 Hz phone. beat-N is on during every other run of N
-// ticks of 250 ms (N = 2 is a half-second on, a half-second off). It only moves while something that pulses is on screen
-// (every page is mounted, side by side, and a stack keeps its other cards in place at opacity 0, so being in the page is not enough), and the
-// tick above is skipped when the panel is not visible or the night screen is up.
+// that cost the panel 50 to 100 percentage points of a core each on a 120 Hz phone. The beat moves with the one-second tick,
+// so a pulse changes in the frame the clock and the other per-second text change in, not in frames of its own: beat-2 is a
+// second on, a second off; beat-3 and beat-4 two seconds each, a second apart. It only moves while something that pulses is
+// on screen (every page is mounted, side by side, and a stack keeps its other cards in place at opacity 0, so being in the
+// page is not enough), and not while the panel is idle or the night screen is up.
 const PULSING = '.sess.busy, .sess.shell, .sess.waiting, .obs-pill.on, .w-onair.on, .dc-mic.on, .radio-card.is-playing, .ls-dot.on';
 const pulseShown = (el) => { if (el.closest('.stack-item:not(.active)')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
 let beatN = 0;
@@ -3557,7 +3576,9 @@ function beat() {
   if (![...document.querySelectorAll(PULSING)].some(pulseShown)) return;
   beatN++;
   const cl = document.documentElement.classList;
-  for (const n of [2, 3, 4]) cl.toggle('beat-' + n, Math.floor(beatN / n) % 2 === 1);
+  cl.toggle('beat-2', beatN % 2 === 1);
+  cl.toggle('beat-3', Math.floor(beatN / 2) % 2 === 1);
+  cl.toggle('beat-4', Math.floor((beatN + 1) / 2) % 2 === 1);
 }
 
 // ---------------------------------------------------------------- start
@@ -3567,7 +3588,7 @@ applyDisplay();
 tick();
 loadWeather();
 setInterval(loadWeather, 15 * 60_000);
-setInterval(() => { if (!nightOn && !idle()) { emit('fast'); beat(); } }, 250);
+setInterval(() => { if (!nightOn && !idle() && pageOf('fast')) emit('fast'); }, 250); // a stopwatch, a song's progress
 setInterval(() => { if (online && !idle() && anyNeeds('quotas')) loadQuotas(); }, 30_000);
 setInterval(() => { if (online && !idle() && anyNeeds('llamaswap')) loadLlamaSwap(); }, 30_000);
 // while the router serves requests, their ages change fast: poll every 5 s instead of 30
