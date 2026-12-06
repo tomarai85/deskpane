@@ -524,7 +524,7 @@ const canvasWatch = typeof ResizeObserver === 'function'
   ? new ResizeObserver((all) => { for (const e of all) canvasSizes.set(e.target, [e.target.clientWidth, e.target.clientHeight]); }) : null;
 function canvasSize(c) {
   let size = canvasSizes.get(c);
-  if (!size || !canvasWatch) { size = [c.clientWidth, c.clientHeight]; canvasSizes.set(c, size); canvasWatch?.observe(c); }
+  if (!size || !canvasWatch) { size = [c.clientWidth, c.clientHeight]; canvasSizes.set(c, size); if (c instanceof Element) canvasWatch?.observe(c); }
   return size;
 }
 
@@ -673,8 +673,19 @@ export const METRICS = {
     sub: (s) => (s.pc?.cpuPower != null ? shortCpu(s.pc?.cpuName) : s.os === 'windows' ? tp('needs LibreHardwareMonitor') : tp('No power data')) },
 };
 
+// GPU load is a sample of a moment, which jumps between frames: every card shows the mean of the last 10 s, so two cards
+// on one page never show two numbers for it
+let gpuRecent = [];
+function gpuMean(s, load) {
+  const at = s.ts ?? Date.now();
+  if (gpuRecent.at(-1)?.[0] !== at) gpuRecent.push([at, load]);
+  gpuRecent = gpuRecent.filter(([t]) => t > at - 10_000 && t <= at);
+  return gpuRecent.reduce((sum, [, l]) => sum + l, 0) / gpuRecent.length;
+}
+
 export function metricText(m, s) {
-  const v = m.val(s);
+  let v = m.val(s);
+  if (m === METRICS.gpu && v != null) v = gpuMean(s, v);
   if (m.rate) return fmtRate(v);
   const unit = tp((typeof m.unit === 'function' ? m.unit(s) : m.unit) || '');
   if (v == null) return ['—', unit];
@@ -3043,7 +3054,6 @@ function drawNightClock(now) {
 export function setNight(on) {
   if (on === nightOn) return;
   nightOn = on;
-  if (on) drawNightClock(new Date());
   document.body.classList.toggle('night', on);
   applyBrightness(true);
 }
@@ -3223,7 +3233,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) undi
 export function tick() {
   if (lastHour12 !== null && hour12() !== lastHour12) { buildLayout(); renderRulesBtn(); }
   const now = new Date();
-  if (nightOn) drawNightClock(now); // nothing to write while the night screen is hidden: setNight draws it as it shows
+  drawNightClock(now); // its text changes once a minute, and setText writes only a change
   if (aodOn && nightOn) renderAodWeather();
   const nowMs = now.getTime();
   const touching = isTouching(nowMs);
@@ -3237,7 +3247,7 @@ export function tick() {
   applyBurnIn();
   document.body.classList.toggle('controls-top', cfg.display?.controlsTop === true);
   applyPageBar();
-  if (!nightOn) { if (!idle()) beat(); emit('tick'); updatePhotoBg(); } // the beat first, while the layout is still clean
+  if (!nightOn) { emit('tick'); updatePhotoBg(); }
   // AOD can stay up for hours: a timer or Pomodoro set before it must still go off (alarmWake lights the screen)
   else if (aodOn) emit('tick', true);
   setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
@@ -3564,11 +3574,10 @@ export async function poll() {
 
 // The status pulses (session dots, OBS LED, on-air sign, dictation mic, radio equalizer) are stepped here, not by CSS animations:
 // an animation that never ends makes the browser draw a frame on every display refresh while it is on screen, and for these
-// that cost the panel 50 to 100 percentage points of a core each on a 120 Hz phone. The beat moves with the one-second tick,
-// so a pulse changes in the frame the clock and the other per-second text change in, not in frames of its own: beat-2 is a
-// second on, a second off; beat-3 and beat-4 two seconds each, a second apart. It only moves while something that pulses is
-// on screen (every page is mounted, side by side, and a stack keeps its other cards in place at opacity 0, so being in the
-// page is not enough), and not while the panel is idle or the night screen is up.
+// that cost the panel 50 to 100 percentage points of a core each on a 120 Hz phone. beat-N is on during every other run of N
+// ticks of 250 ms (N = 2 is a half-second on, a half-second off). It only moves while something that pulses is on screen
+// (every page is mounted, side by side, and a stack keeps its other cards in place at opacity 0, so being in the page is not enough), and the
+// tick above is skipped when the panel is not visible or the night screen is up.
 const PULSING = '.sess.busy, .sess.shell, .sess.waiting, .obs-pill.on, .w-onair.on, .dc-mic.on, .radio-card.is-playing, .ls-dot.on';
 const pulseShown = (el) => { if (el.closest('.stack-item:not(.active)')) return false; const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight; };
 let beatN = 0;
@@ -3576,9 +3585,7 @@ function beat() {
   if (![...document.querySelectorAll(PULSING)].some(pulseShown)) return;
   beatN++;
   const cl = document.documentElement.classList;
-  cl.toggle('beat-2', beatN % 2 === 1);
-  cl.toggle('beat-3', Math.floor(beatN / 2) % 2 === 1);
-  cl.toggle('beat-4', Math.floor((beatN + 1) / 2) % 2 === 1);
+  for (const n of [2, 3, 4]) cl.toggle('beat-' + n, Math.floor(beatN / n) % 2 === 1);
 }
 
 // ---------------------------------------------------------------- start
@@ -3588,7 +3595,7 @@ applyDisplay();
 tick();
 loadWeather();
 setInterval(loadWeather, 15 * 60_000);
-setInterval(() => { if (!nightOn && !idle() && pageOf('fast')) emit('fast'); }, 250); // a stopwatch, a song's progress
+setInterval(() => { if (!nightOn && !idle()) { if (pageOf('fast')) emit('fast'); beat(); } }, 250); // a stopwatch, a song's progress
 setInterval(() => { if (online && !idle() && anyNeeds('quotas')) loadQuotas(); }, 30_000);
 setInterval(() => { if (online && !idle() && anyNeeds('llamaswap')) loadLlamaSwap(); }, 30_000);
 // while the router serves requests, their ages change fast: poll every 5 s instead of 30

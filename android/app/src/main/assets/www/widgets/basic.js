@@ -319,19 +319,11 @@ W.stat = {
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
     if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
-    // GPU load is a sample of a moment, which jumps between frames; the tile shows the mean of the last 10 s
-    let recent = [];
     return {
       update() {
         const s = D.state;
         if (!s) return;
-        let [v, u] = metricText(m, s);
-        if (m === METRICS.gpu && m.val(s) != null) {
-          const at = s.ts ?? Date.now();
-          if (recent.at(-1)?.[0] !== at) recent.push([at, m.val(s)]);
-          recent = recent.filter(([t]) => t > at - 10_000 && t <= at);
-          v = String(Math.round(recent.reduce((sum, [, load]) => sum + load, 0) / recent.length));
-        }
+        const [v, u] = metricText(m, s);
         setText(val, v);
         setText(unit, u);
         const pctVal = m.pct?.(s);
@@ -1879,10 +1871,10 @@ W.command = {
         if (out.textContent !== shown) {
           out.textContent = shown;
           out.classList.toggle('big', text.length <= 14 && !text.includes('\n'));
-          fit();
         }
         box.classList.toggle('bad', res.ok === false);
         if (!res.running) box.classList.remove('busy');
+        fit(); // after the busy look is gone, which changes the room the output has
       } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; box.classList.remove('busy'); }
       busy = false;
     };
