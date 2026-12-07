@@ -36,8 +36,9 @@ private struct PanelScreen: View {
     @State private var showingOptions = false
     @StateObject private var usbStatus = USBStatus()
 
-    /// The notch keeps a strip free (the top in portrait, a side in landscape, where the panel's CSS pads its
-    /// widgets by `env(safe-area-inset-left/right)`), and the control sits there, over no widget.
+    /// The panel reaches every edge, so its background runs under the notch or Dynamic Island, and its CSS pads the
+    /// pages by the safe-area insets. The control sits in the strip the notch keeps free (beside it at the top in
+    /// portrait, a side in landscape), over no widget.
     var body: some View {
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
@@ -54,7 +55,6 @@ private struct PanelScreen: View {
                 // discarded.
                 PanelBody(computer: computer, others: pairing.others, preferred: pairing.pickElsewhere, status: usbStatus)
                     .id(PanelIdentity(shown: computer, pick: pairing.preferredID, paired: pairing.computers))
-                    .padding(.top, insets.top)
                 optionsButton
                     .position(Self.optionsCenter(in: size, insets: insets))
             }

@@ -433,7 +433,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.lhm.port": "埠",
       "s.pages.screenHidden": "有 {n} 個小工具位於此螢幕不顯示的列。",
       "s.display.tabletRows": "平板上顯示更多列",
-      "s.display.tabletRowsHint": "橫向平板保留 12 欄並增加列數（視螢幕約 8 到 10 列），因此一頁能放更多小工具；直向時可並排放 12 欄。位於前 6 列以下的小工具只在平板上顯示：手機會直接略過，不會有任何提示。請先更新平板上的 PhoneBox 應用程式，舊版會把這些小工具擠到多出的列裡。",
+      "s.display.tabletRowsHint": "橫向平板保留 12 欄並增加列數（視螢幕約 8 到 10 列），因此一頁能放更多小工具。位於前 6 列以下的小工具只在平板上顯示：手機會直接略過，不會有任何提示。請先更新平板上的 PhoneBox 應用程式，舊版會把這些小工具擠到多出的列裡。",
       "s.pages.screenRowsVary": "實際列數取決於平板的螢幕，例如 1280 × 720 為 7 列，1200 × 800 為 9 列。",
       "s.shortcuts.lead": "「Shortcut grid」和「Big button」小部件顯示的按鍵。點按按鍵進行編輯，拖動以重新排序。手機只傳送按鍵 ID；命令不會離開這台電腦。",
       "s.rules.lead": "讓面板對這台電腦上發生的事情做出反應：當 Claude 需要你時顯示 AI 頁面，播放內容時顯示音樂頁面，通話期間顯示「直播中」標誌。規則在其條件開始時觸發；啟用「僅在持續期間」後，條件結束時手機會回到原來的頁面（推送的值也會被移除）。",

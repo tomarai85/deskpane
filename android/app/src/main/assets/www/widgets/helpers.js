@@ -2,6 +2,9 @@ import { $, LOCALE, cfg, h, ringSvg, safeFetch, sizeCanvas, store } from '../mai
 
 // ---------------------------------------------------------------- more widgets: helpers
 export const inflight = {};
+
+/** Writes text only when it differs: an unchanged write still replaces the text and makes the page lay out again. */
+export const setText = (el, s) => { if (el.textContent !== s) el.textContent = s; };
 /** fetch() + JSON with a localStorage cache; returns stale data when offline. */
 export function cached(key, url, maxAgeMs) {
   const c = store.get('nc:' + key, null);
@@ -50,8 +53,11 @@ export const lines = (v, d) => (Array.isArray(v) ? v : typeof v === 'string' ? v
 export function dialEl() {
   const dial = h('div', 'g-dial'), val = h('div', 'g-val');
   dial.append(val);
-  let svg = null;
+  let svg = null, drawn = null;
   dial.set = (pct, text, unit, elapsed) => {
+    const key = [pct, text, unit, elapsed].join('|');
+    if (key === drawn) return; // the same ring: nothing to redraw
+    drawn = key;
     if (svg) svg.remove();
     dial.insertAdjacentHTML('afterbegin', ringSvg(pct, elapsed)); // numbers only
     svg = dial.firstElementChild;

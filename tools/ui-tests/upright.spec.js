@@ -204,8 +204,9 @@ for (const [name, widgets] of Object.entries(LAYOUTS)) {
       const { editor, panel } = await editorAndPanel(page, widgets, tabletRows);
       expect(editor.areas).toEqual(panel.areas);
       expect([editor.cols, editor.rows]).toEqual([panel.cols, panel.rows]);
-      // a phone packs into 6 columns; a tablet held upright with More rows on a tablet into 12
-      expect(editor.cols).toBe(tabletRows ? 12 : 6);
+      // a phone packs into 6 columns; an 800 × 1280 tablet held upright with More rows on a tablet into 8, so its
+      // cells stay about square
+      expect(editor.cols).toBe(tabletRows ? 8 : 6);
       // widgets the panel leaves out (rows this screen does not have) are listed under the canvas
       expect(editor.off).toBe(widgets.length - Object.keys(editor.areas).length);
     });

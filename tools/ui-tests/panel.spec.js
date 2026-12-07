@@ -475,6 +475,22 @@ test('a GPU without sensors (Apple) shows its memory, not 0 degrees', async ({ p
   expect(labels).toEqual({ gpu: '2 / 16 GB memory', temp: 'No GPU data', ram: '9.5 / 16 GB', nvidia: '61°C · 120 W', nvidiaTemp: 'Fan 30% · 1800 MHz' });
 });
 
+test('every card shows the same GPU load: the mean of the last 10 s', async ({ page }) => {
+  await page.goto('/panel/');
+  await expect(page.locator('.w').first()).toBeVisible();
+  const shown = await page.evaluate(async () => {
+    const { METRICS, metricText } = await import('/panel/main.js');
+    const at = (ts, util) => ({ ts, pc: { gpu: { name: 'Apple M5 Pro', util } } });
+    metricText(METRICS.gpu, at(1_000, 10));
+    metricText(METRICS.gpu, at(2_000, 30));
+    const tile = metricText(METRICS.gpu, at(3_000, 50))[0];
+    const chartCard = metricText(METRICS.gpu, at(3_000, 50))[0]; // another card, the same frame
+    const later = metricText(METRICS.gpu, at(13_500, 0))[0]; // the first three are over 10 s old by then
+    return { tile, chartCard, later };
+  });
+  expect(shown).toEqual({ tile: '30', chartCard: '30', later: '0' });
+});
+
 test('the CPU tile shows the package power next to the temperature, like the GPU tile (#442)', async ({ page }) => {
   await page.goto('/panel/');
   await expect(page.locator('.w').first()).toBeVisible();
@@ -690,7 +706,9 @@ for (const [zone, noon] of [['America/New_York', '2026-11-09T12:00:00-05:00'], [
     // The first widgets belong to built-in defaults; wait for the demo's full page list before navigating.
     await expect.poll(() => page.locator('#dots i').count()).toBeGreaterThan(10);
     await expect(page.locator('body')).not.toHaveClass(/night/);
-    const planner = await page.locator('#dots i').count() - 4; // Planner is the 5th page from the end of the demo
+    // A page is drawn only when the pager comes to rest on or next to it, so go to the page that holds the agenda.
+    const planner = await page.locator('#pager > .page').evaluateAll((ps) => ps.findIndex((p) => p.querySelector('.w-agenda')));
+    expect(planner).toBeGreaterThan(0);
     for (let i = 0; i < planner; i++) await page.keyboard.press('ArrowRight');
     const heading = page.locator('.ag-day, .ag-row').filter({ hasText: /Release day|^(Today|Tomorrow)$/ });
     await expect(page.locator('.ag-row', { hasText: 'Release day' })).toBeVisible();

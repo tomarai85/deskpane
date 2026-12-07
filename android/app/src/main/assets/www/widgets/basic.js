@@ -3,7 +3,7 @@ import { W } from '../registry.js';
 import { weekStartDay } from './time.js';
 import { invalidateDeckState } from './controls.js';
 import { parseWidgets } from './stack.js';
-import { every } from './helpers.js';
+import { every, setText } from './helpers.js';
 
 function bindProcessLink(box, sortTarget) {
   if (!hasProcessesPage()) return;
@@ -319,24 +319,17 @@ W.stat = {
     const val = h('b', null, '—'), unit = h('small'), sub = h('div', 't-sub', ' ');
     box.append(canvas, lbl, h('div', 't-val', val, unit), sub);
     if (o.metric === 'cpu' || o.metric === 'ram') bindProcessLink(box, o.metric === 'cpu' ? 'cpu' : 'mem');
-    // GPU load is a sample of a moment, which jumps between frames; the tile shows the mean of the last 10 s
-    let recent = [];
     return {
       update() {
         const s = D.state;
         if (!s) return;
-        let [v, u] = metricText(m, s);
-        if (m === METRICS.gpu && m.val(s) != null) {
-          const at = s.ts ?? Date.now();
-          if (recent.at(-1)?.[0] !== at) recent.push([at, m.val(s)]);
-          recent = recent.filter(([t]) => t > at - 10_000 && t <= at);
-          v = String(Math.round(recent.reduce((sum, [, load]) => sum + load, 0) / recent.length));
-        }
-        val.textContent = v;
-        unit.textContent = u;
+        const [v, u] = metricText(m, s);
+        setText(val, v);
+        setText(unit, u);
         const pctVal = m.pct?.(s);
-        lbl.textContent = pctVal != null && m.label === 'RAM' ? `${tp('RAM')} (${Math.round(pctVal)}%)` : tp(m.label);
-        sub.replaceChildren(h('bdi', null, m.sub?.(s) || ' '));
+        setText(lbl, pctVal != null && m.label === 'RAM' ? `${tp('RAM')} (${Math.round(pctVal)}%)` : tp(m.label));
+        const note = m.sub?.(s) || ' ';
+        if (sub.textContent !== note) sub.replaceChildren(h('bdi', null, note));
         chart(canvas, [{ data: hist[m.hist || o.metric] || hist.cpu, color: c, max: m.max(s) }]);
       },
     };
@@ -400,23 +393,31 @@ W.chart = {
       box.append(note);
     }
     if (keys.includes('cpu') || keys.includes('ram')) bindProcessLink(box, keys.includes('cpu') ? 'cpu' : 'mem');
+    let shown = null; // the numbers on the card now
     return {
       update() {
         const s = D.state;
         if (!s) return;
         if (single) {
           const [v, u] = metricText(single, s);
-          main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', single.sub?.(s) ? h('span', 'chip', h('bdi', null, single.sub(s))) : ''));
-          head.lastChild.textContent = single.title?.(s) || '';
+          const note = single.sub?.(s) || '';
+          if (shown !== v + '\u0000' + u + '\u0000' + note) {
+            shown = v + '\u0000' + u + '\u0000' + note;
+            main.replaceChildren(h('b', null, v), h('small', null, u), h('span', 'chips', note ? h('span', 'chip', h('bdi', null, note)) : ''));
+          }
+          setText(head.lastChild, single.title?.(s) || '');
         } else {
-          main.replaceChildren(...keys.map((k) => {
-            const mm = METRICS[k];
-            const [v, u] = metricText(mm, s);
-            const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : tp(mm.label) + ' '), h('b', null, v + ' ' + u));
-            e.style.color = color(mm.color);
-            return e;
-          }));
-          head.lastChild.textContent = isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '';
+          const texts = keys.map((k) => { const [v, u] = metricText(METRICS[k], s); return v + ' ' + u; });
+          if (shown !== texts.join('\u0000')) {
+            shown = texts.join('\u0000');
+            main.replaceChildren(...keys.map((k, i) => {
+              const mm = METRICS[k];
+              const e = h('span', 'multi', (k === 'down' ? '↓ ' : k === 'up' ? '↑ ' : tp(mm.label) + ' '), h('b', null, texts[i]));
+              e.style.color = color(mm.color);
+              return e;
+            }));
+          }
+          setText(head.lastChild, isNet && s.ping ? tpv('Ping {ms} · loss {loss}%', { ms: s.ping.ms != null ? Math.round(s.ping.ms) + ' ' + tp('ms') : '—', loss: s.ping.lossPct }) : '');
         }
         chart(canvas, keys.map((k) => ({ data: hist[METRICS[k].hist || k], color: color(METRICS[k].color), max: METRICS[k].max(s) })), { grid: true });
       },
@@ -1866,23 +1867,40 @@ W.command = {
       try {
         res = await api(`/widget/${encodeURIComponent(page.id)}/${encodeURIComponent(w.id)}${force ? '?force=true' : ''}`, 'GET', 4000);
         const text = res.output ?? '';
-        out.textContent = text || (res.running ? t('w.running') : t('w.noOutput'));
-        const short = text.length <= 14 && !text.includes('\n');
-        out.classList.toggle('big', short);
+        const shown = text || (res.running ? t('w.running') : t('w.noOutput'));
+        if (out.textContent !== shown) {
+          out.textContent = shown;
+          out.classList.toggle('big', text.length <= 14 && !text.includes('\n'));
+        }
         box.classList.toggle('bad', res.ok === false);
         if (!res.running) box.classList.remove('busy');
+        fit(); // after the busy look is gone, which changes the room the output has
       } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; box.classList.remove('busy'); }
       busy = false;
     };
+    // output a little taller than the card first closes up its lines, then is drawn smaller, down to 9 px,
+    // so its last line stays readable
+    const fit = () => {
+      out.style.fontSize = '';
+      out.style.lineHeight = '';
+      if (out.classList.contains('big') || !out.clientHeight || out.scrollHeight <= out.clientHeight) return;
+      out.style.lineHeight = '1.2';
+      if (out.scrollHeight <= out.clientHeight) return;
+      const size = parseFloat(getComputedStyle(out).fontSize) * out.clientHeight / out.scrollHeight;
+      out.style.fontSize = `${Math.max(9, Math.floor(size * 10) / 10)}px`;
+    };
+    const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+    watch?.observe(box);
     // a tap reruns the command: the card shows it is busy until the run's output arrives
     box.addEventListener('click', () => { haptic(); last = Date.now(); box.classList.add('busy'); load(true).then(() => setTimeout(() => load(false), 1500)); });
     return {
       update() {
-        if (res?.at) foot.textContent = (res.running ? 'refreshing · ' : '') + ago(res.at) + (res.durationMs ? ` · ${Math.round(res.durationMs)} ms` : '');
+        if (res?.at) setText(foot, (res.running ? 'refreshing · ' : '') + ago(res.at) + (res.durationMs ? ` · ${Math.round(res.durationMs)} ms` : ''));
         if (!online || Date.now() - last < (res?.running || !res?.at ? 2000 : 5000)) return;
         last = Date.now();
         load(false);
       },
+      destroy() { watch?.disconnect(); },
     };
   },
 };

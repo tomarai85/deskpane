@@ -305,8 +305,8 @@ public sealed class DisplayConfig
     /// <summary>landscape, portrait or auto (follow the phone). In portrait the widgets are arranged automatically.</summary>
     public string Orientation { get; set; } = "landscape";
     /// <summary>
-    /// A landscape tablet gets more rows (12 × 8 to 12 × 10, from its shape) and an upright one packs 12 columns, so a
-    /// page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
+    /// A landscape tablet gets more rows (12 × 8 to 12 × 10, from its shape) and an upright one packs 8 or 10 columns, so
+    /// a page holds more widgets. Off by default: turning it on changes how an arranged tablet looks.
     /// </summary>
     public bool TabletRows { get; set; }
     /// <summary>default, amoled, midnight, warm or graphite.</summary>

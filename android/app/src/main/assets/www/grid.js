@@ -28,14 +28,23 @@ export function gridForViewport(width, height, { tabletRows = false } = {}) {
   const h = Math.max(1, Number(height) || 1);
   const portrait = h > w * 1.05;
   const tablet = tabletRows && Math.min(w, h) >= TABLET_MIN_PX;
-  // Upright: pack into columns that keep a cell about as wide as on a phone in landscape.
-  // A phone stays at 6; a tablet has room for the full 12, so two phone-width widgets sit side by side.
-  if (portrait) return { cols: tablet ? PHONE_COLS : 6, rows: PHONE_ROWS, tablet, portrait: true };
+  // Upright: pack into columns that keep a cell about as wide as on a phone in landscape. A phone stays at 6; a tablet
+  // takes as many as keep its cells about square, so its taller page still fills the screen.
+  if (portrait) return { cols: tablet ? uprightTabletCols(w, h) : 6, rows: PHONE_ROWS, tablet, portrait: true };
   if (!tablet) return { cols: PHONE_COLS, rows: PHONE_ROWS, tablet: false, portrait: false };
   const aspect = Math.max(1, w - PAD_X) / Math.max(1, h - PAD_Y);
   if (aspect >= PHONE_ASPECT * 0.92) return { cols: PHONE_COLS, rows: PHONE_ROWS, tablet: false, portrait: false };
   const rows = Math.max(PHONE_ROWS, Math.min(MAX_ROWS, Math.round(PHONE_ROWS * PHONE_ASPECT / aspect)));
   return { cols: PHONE_COLS, rows, tablet: rows > PHONE_ROWS, portrait: false };
+}
+
+/** Columns for an upright tablet: the cells of its landscape page, spread over the upright screen's shape so they stay
+ *  about square, as an even count, since a page drawn on 12 columns is mostly halves and quarters, which then stay
+ *  whole. 8 on an 800 × 1280 tablet or an iPad Air 11-inch, 10 on a 768 × 1024 one; from a phone's 6 up to 12. */
+function uprightTabletCols(w, h) {
+  const land = gridForViewport(h, w, { tabletRows: true });
+  const fit = Math.sqrt((Math.max(1, w - PAD_X) / Math.max(1, h - PAD_Y)) * land.cols * land.rows);
+  return Math.min(PHONE_COLS, Math.max(6, 2 * Math.round(fit / 2)));
 }
 
 /** The landscape grid for this screen, including when the device is held upright. */
@@ -60,7 +69,7 @@ export function widgetsOnGrid(widgets, cols, rows) {
 // Upright: the same widgets packed in reading order. Cells stay about as square as landscape ones. A widget wider
 // than the upright columns keeps its area: it gets as narrow as the columns and correspondingly taller (12 × 4 on
 // six columns becomes 6 × 8), so a page drawn for 12 × 6 fills the upright screen instead of its top half.
-// A phone uses 6 columns; a tablet with More rows uses 12, so more widgets sit next to each other.
+// A phone uses 6 columns; a tablet with More rows uses 8 or 10, so more widgets sit next to each other.
 // The rows grow to fit.
 export function portraitSize(w, cols) {
   const ww = Math.max(1, w?.w ?? 1), hh = Math.max(1, w?.h ?? 1);
@@ -76,13 +85,14 @@ export function portraitLayout(widgets, cols = 6) {
     const { w: ww, h: hh } = portraitSize(w, cols);
     search: for (let y = 0; y < 200; y++) for (let x = 0; x + ww <= cols; x++) if (free(x, y, ww, hh)) { take(x, y, ww, hh); pos.set(w, { x, y, w: ww, h: hh }); break search; }
   }
-  // A widget alone on its rows that stops short of the right edge (a 4-wide forecast under a 6-wide player)
-  // widens to it, so no empty strip runs down the screen's right side. Widgets that share a row keep their sizes.
-  for (const at of pos.values()) {
-    if (at.x !== 0) continue;
-    let end = at.w;
+  // A widget that stops short of the right edge widens to it, so no empty strip runs down the screen's right side: one
+  // alone on its rows (a 4-wide forecast under a 6-wide player) always, the last of several only into a gap narrower
+  // than itself (a 3-wide card beside another on 8 columns). A row of small keys keeps its sizes.
+  for (const at of [...pos.values()].sort((a, b) => b.x - a.x)) {
+    let end = at.x + at.w;
     while (end < cols && free(end, at.y, 1, at.h)) end++;
-    if (end === cols && end > at.w) { take(at.w, at.y, end - at.w, at.h); at.w = end; }
+    const gap = end - at.x - at.w;
+    if (end === cols && gap > 0 && (at.x === 0 || gap < at.w)) { take(at.x + at.w, at.y, gap, at.h); at.w += gap; }
   }
   return { pos, rows: Math.max(12, occ.length) };
 }

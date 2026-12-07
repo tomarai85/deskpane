@@ -172,7 +172,15 @@
         el.classList.toggle('pb-far', Math.abs(i - page) > 1);
       });
     }
-    pager.addEventListener('scroll', function () { mark(false); }, { passive: true });
+    // While the pages move, which pages are drawn stays as it was, so none is laid out or dropped mid-swipe; the set
+    // changes once the pager rests. A jump to a page that is not drawn draws it at once.
+    var rest = 0;
+    pager.addEventListener('scroll', function () {
+      clearTimeout(rest);
+      var el = pager.querySelectorAll(':scope > .page')[Math.round(pager.scrollLeft / (pager.clientWidth || window.innerWidth))];
+      if (el && el.classList.contains('pb-far')) mark(false);
+      else rest = setTimeout(function () { mark(false); }, 120);
+    }, { passive: true });
     new MutationObserver(function () { mark(true); }).observe(pager, { childList: true });
     mark(true);
   });

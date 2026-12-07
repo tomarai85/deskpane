@@ -1,19 +1,75 @@
-/* The panel as an iPhone shows it, added by the iOS shell after the panel's own styles: iOS 26 glass cards and
-   sentence-case labels in the system font, where the Android panel uses spaced capitals. Only the labels and the
-   card surface change; layout, sizes and colours stay the panel's. A widget style chosen in the agent's
-   appearance settings (flat, borderless) still wins over the card surface. */
+/* The panel as an iPhone shows it, added by the iOS shell after the panel's own styles: iOS 26 Liquid Glass surfaces
+   on the dark body, and sentence-case labels in the system font, where the Android panel uses spaced capitals. Only
+   the labels, the surfaces, the light behind the default theme and the cards' proportions change; the grid stays the
+   panel's. A widget style chosen in the agent's appearance settings (flat, borderless, glass) still wins over the
+   surface. */
 
 :root {
   --line: rgba(255, 255, 255, 0.13);
 }
 
-/* Not the widgets that draw their own cards (quotas, processes, shortcuts): they stay frameless. */
-.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts) {
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035) 45%, rgba(255, 255, 255, 0.05));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 24px rgba(0, 0, 0, 0.25);
-  border-radius: clamp(14px, 9cqmin, 26px);
+/* Glass shows only the light behind it, so the default theme puts a dim field behind the pages: the album or accent
+   colour at the top right, indigo on the left, violet at the bottom. */
+body[data-theme="default"]::before {
+  background:
+    radial-gradient(55% 38% at 88% 6%, rgba(var(--ambient), 0.32), transparent 72%),
+    radial-gradient(65% 45% at 0% 52%, rgba(99, 102, 241, 0.24), transparent 72%),
+    radial-gradient(60% 40% at 95% 98%, rgba(168, 85, 247, 0.2), transparent 72%);
 }
 
+/* Each surface: a top sheen, a lit rim brightest at the top-left and bottom-right corners, and the light that leaves
+   its lower edge. No backdrop blur: the field behind is smooth, so a blur draws the same picture at a cost. The
+   widgets that draw their own cards (quotas, processes, shortcuts) stay frameless and their cards, rows and keys get
+   the glass instead. */
+.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts),
+.w-processes:not([data-widget-surface]) .proc,
+.w-quotas:not([data-widget-surface]) .q-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.025) 55%, rgba(255, 255, 255, 0.045));
+  border-color: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.38), inset 0 -1px 0.5px rgba(255, 255, 255, 0.1),
+    inset 0 0 20px rgba(255, 255, 255, 0.035), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts) {
+  border-radius: 21px;
+}
+
+.w-processes:not([data-widget-surface]) .proc:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Not on Note, Image, the Discord bar or a transparent Custom HTML: they keep their own look. Image writes its error
+   on ::after, and so does a control deck that lost its computer. */
+.card:not([data-widget-surface]):not(.w-quotas, .w-processes, .w-shortcuts, .w-note, .w-image, .w-discord-bar, .bare-html, .deck-offline)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.07) 28%, rgba(255, 255, 255, 0) 50%,
+    rgba(255, 255, 255, 0.06) 72%, rgba(255, 255, 255, 0.32));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* A key keeps its colour, brightest where the light enters and glowing faintly inside. A key with a picture keeps it. */
+.w-shortcuts:not([data-widget-surface]) .key:not(.k-cover) {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, 0.07)), rgba(255, 255, 255, 0.025) 70%);
+  border-color: color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, 0.14));
+  box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.42), inset 0 -1px 0.5px rgba(255, 255, 255, 0.12),
+    inset 0 0 22px color-mix(in srgb, var(--k) 18%, transparent), 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.sess {
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* The theme is added inline, where the panel's text size setting (appearance.js) does not reach, so each size here
+   takes the widget's --widget-font-scale itself. */
 .w-title,
 .s-label,
 .g-label {
@@ -24,13 +80,13 @@
 
 .w-title,
 .s-label {
-  font-size: 13px;
+  font-size: calc(13px * var(--widget-font-scale, 1));
 }
 
 .t-label {
   letter-spacing: 0.02em;
   font-weight: 600;
-  font-size: clamp(10px, 12cqh, 13px);
+  font-size: calc(clamp(10px, 12cqh, 13px) * var(--widget-font-scale, 1));
 }
 
 /* A label takes two lines rather than losing its end. A quota ring puts the provider on the first and its window
@@ -39,12 +95,23 @@
   white-space: normal;
   text-align: center;
   line-height: 1.15;
-  font-size: clamp(10px, 6.4cqh, 13px);
+  font-size: calc(clamp(10px, 6.4cqh, 13px) * var(--widget-font-scale, 1));
 }
 
 .w-quotaring .g-label {
   min-height: 2.3em;
   max-width: 100%;
+}
+
+/* In a short card (a 2 × 2 card on a phone held sideways) the ring gives up height so both label lines and the reset
+   time stay whole. */
+.w-quotaring .g-dial {
+  flex-shrink: 1;
+  min-height: 0;
+}
+
+.w-quotaring :is(.g-label, .g-sub) {
+  flex-shrink: 0;
 }
 
 .w-quotaring .g-name,
@@ -68,11 +135,170 @@
   content-visibility: hidden;
 }
 
-/* The page dots sit above the home indicator, and the pages end above the dots as before. */
+/* The panel reaches the top edge, so its light and wallpaper run under the notch or Dynamic Island as they run under
+   the notch held sideways. The pages, and what is pinned to the top, start below it. */
+.page {
+  padding-top: max(10px, env(safe-area-inset-top));
+}
+
+#overview {
+  padding-top: max(12px, env(safe-area-inset-top));
+}
+
+#ptitle,
+.p-sheet {
+  top: max(10px, env(safe-area-inset-top));
+}
+
+.p-sheet {
+  max-height: calc(100% - 18px - max(10px, env(safe-area-inset-top)));
+}
+
+#offline,
+#navChip {
+  top: max(8px, env(safe-area-inset-top));
+}
+
+#wake {
+  top: calc(30px + max(8px, env(safe-area-inset-top)));
+}
+
+/* With the controls at the top (Settings › Display), the dots, the page bar and the page title start below the notch
+   too, and the pages end above the home indicator. */
+body.controls-top #dots {
+  top: env(safe-area-inset-top);
+}
+
+body.controls-top #dots.pagebar:not(.pb-vertical) {
+  top: calc(6px + env(safe-area-inset-top));
+}
+
+body.controls-top #ptitle {
+  top: calc(34px + env(safe-area-inset-top));
+}
+
+body.controls-top .page {
+  padding-top: calc(17px + env(safe-area-inset-top));
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+/* A page bar docked at the top takes the strip below the notch, and the pages the rest. */
+body.pagebar-docked.controls-top #dots.pagebar:not(.pb-vertical) {
+  top: env(safe-area-inset-top);
+}
+
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) #pager {
+  margin-top: calc(var(--pb-h) + env(safe-area-inset-top));
+}
+
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) #pager,
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
+  height: calc(100vh - var(--pb-h) - env(safe-area-inset-top));
+}
+
+body.pagebar-docked.controls-top:not(.pagebar-left):not(.pagebar-right) .page {
+  padding-top: 17px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+}
+
+/* The page dots sit on the edge of the home indicator's strip, centred on its top line, so 14 px stay clear between
+   the cards and the dots. A screen with no such strip keeps 12 px under the dots. */
 #dots:not(.pagebar) {
-  bottom: env(safe-area-inset-bottom);
+  bottom: calc(max(12px, env(safe-area-inset-bottom)) - 11px);
 }
 
 .page {
-  padding-bottom: calc(17px + env(safe-area-inset-bottom));
+  padding-bottom: calc(17px + max(12px, env(safe-area-inset-bottom)));
+}
+
+/* Proportions in the golden ratio (about 1.618): 8 px between cards, 13 px inside each card, 21 px corners, so a row
+   inside a card takes 8 px corners (21 - 13) and runs parallel to the card's own. A card's main number grows with
+   its card from 21 to 34 px, or to 55 px over a chart, under 13 px labels. */
+.w-quotas:not([data-widget-surface]) .q-card,
+.w-shortcuts:not([data-widget-surface]) .key {
+  border-radius: 21px;
+}
+
+.w-processes:not([data-widget-surface]) .proc {
+  border-radius: 13px;
+}
+
+.sess {
+  border-radius: 8px;
+}
+
+.w-stat {
+  padding: clamp(5px, 9cqh, 13px) clamp(8px, 7cqw, 13px);
+}
+
+.w-chart,
+.w-meters {
+  padding: 13px 13px 0;
+}
+
+.w-meters {
+  padding-bottom: 13px;
+}
+
+.w-chart canvas {
+  width: calc(100% + 26px);
+  margin: 5px -13px 0;
+}
+
+.w-sessions,
+.w-github,
+.w-command,
+.w-topprocs,
+.w-forecast {
+  padding: 13px;
+}
+
+.t-val b {
+  font-size: calc(clamp(21px, 30cqh, 34px) * var(--widget-font-scale, 1));
+}
+
+.s-main b {
+  font-size: calc(clamp(21px, 23.6cqh, 55px) * var(--widget-font-scale, 1));
+  font-weight: 400;
+}
+
+.gh-sec,
+.m-app {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.gh-sec {
+  font-size: calc(13px * var(--widget-font-scale, 1));
+}
+
+/* Titles in one quiet white: the colour of a widget stays in its data (lines, rings, bars), and a command that fails
+   still turns its title red. */
+.w-title,
+.t-label,
+.s-label {
+  color: rgba(235, 240, 248, 0.62);
+}
+
+.w-command.bad .w-title {
+  color: var(--c);
+}
+
+.t-val b,
+.s-main b,
+.q-pct,
+.g-val,
+.tp-i b,
+.p-pct {
+  font-variant-numeric: tabular-nums;
+}
+
+/* A tablet held sideways has cells about 1.6 times a phone's (the golden ratio), so iPhone-sized type sat small in
+   them. Its grid draws 1.272 times larger (the ratio's square root): type and cards grow by that, and each row is still
+   taller than a phone's. Upright, a tablet's page packs more rows, each about a phone's height, so it keeps its sizes,
+   and so does a phone, which is under 700 px on one side. */
+@media (min-width: 700px) and (min-height: 700px) and (orientation: landscape) {
+  .grid {
+    zoom: 1.272;
+  }
 }

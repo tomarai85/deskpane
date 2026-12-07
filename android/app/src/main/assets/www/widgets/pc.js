@@ -1,6 +1,6 @@
 import { $, API, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
 import { W } from '../registry.js';
-import { canKillAnywhere, dialEl, every } from './helpers.js';
+import { canKillAnywhere, dialEl, every, setText } from './helpers.js';
 
 // ---------------------------------------------------------------- phone & PC
 // Your own HTML / CSS / JavaScript in a sandboxed iframe (no access to the panel, the agent or the phone). It gets
@@ -1880,14 +1880,16 @@ W.topprocs = {
     const title = h('div', 'w-title', en(byMem ? 'Top memory' : 'Top CPU'));
     box.append(title, list);
     const rowMap = new Map();
+    let shownHead = null;
     return {
       update() {
         const pc = D.state?.pc;
-        if (byMem && pc?.ramTotalGb) {
-          const pct = Math.round((pc.ramUsedGb / pc.ramTotalGb) * 100);
-          title.replaceChildren(h('span', null, en('Top memory'), ` (${pct}% · ${Math.round(pc.ramUsedGb)}/${Math.round(pc.ramTotalGb)} GB)`));
-        } else if (!byMem && pc?.cpu != null) {
-          title.replaceChildren(h('span', null, en('Top CPU'), ` (${Math.round(pc.cpu)}%)`));
+        const head = byMem && pc?.ramTotalGb
+          ? ` (${Math.round((pc.ramUsedGb / pc.ramTotalGb) * 100)}% · ${Math.round(pc.ramUsedGb)}/${Math.round(pc.ramTotalGb)} GB)`
+          : !byMem && pc?.cpu != null ? ` (${Math.round(pc.cpu)}%)` : null;
+        if (head != null && head !== shownHead) {
+          shownHead = head;
+          title.replaceChildren(h('span', null, en(byMem ? 'Top memory' : 'Top CPU'), head));
         }
         const data = D.procs;
         if (!data?.groups?.length) { rowMap.clear(); list.replaceChildren(h('div', 'empty', t('w.measuring'))); return; }
@@ -1906,10 +1908,11 @@ W.topprocs = {
             rowMap.set(g.name, row);
           }
           row._g = g;
-          row.querySelector('.tp-n').textContent = g.title + (g.count > 1 ? ` ×${g.count}` : '');
-          row.querySelector('b').textContent = byMem ? fmtMem(g.memMb) : g.cpu.toFixed(1) + '%';
-          list.appendChild(row);
+          setText(row.querySelector('.tp-n'), g.title + (g.count > 1 ? ` ×${g.count}` : ''));
+          setText(row.querySelector('b'), byMem ? fmtMem(g.memMb) : g.cpu.toFixed(1) + '%');
         }
+        // rows already in the right order stay where they are; a move still costs a layout
+        top.forEach((g, i) => { const row = rowMap.get(g.name); if (list.children[i] !== row) list.insertBefore(row, list.children[i] || null); });
       },
     };
   },
@@ -1929,15 +1932,17 @@ W.quotaring = {
     const render = () => {
       const p = quotaProviders().find((x) => x.id === prov);
       const l = p?.limits?.[idx];
-      if (!l) { dial.set(0, '—'); name.textContent = `${st.logo} ${p?.name || prov}`; sep.textContent = win.textContent = ''; sub.textContent = D.quotas ? tp('No data') : tp('Waiting…'); return; }
+      if (!l) { dial.set(0, '—'); setText(name, `${st.logo} ${p?.name || prov}`); setText(sep, ''); setText(win, ''); setText(sub, D.quotas ? tp('No data') : tp('Waiting…')); return; }
       const pace = paceInfo(l);
-      dial.style.setProperty('--qc', l.percent >= 95 ? '#ef4444' : l.percent >= 80 ? '#f59e0b' : 'var(--q)');
+      const qc = l.percent >= 95 ? '#ef4444' : l.percent >= 80 ? '#f59e0b' : 'var(--q)';
+      if (dial.style.getPropertyValue('--qc') !== qc) dial.style.setProperty('--qc', qc);
       dial.set(l.percent, Math.round(l.percent), '%', pace?.elapsed);
-      name.textContent = `${st.logo} ${p.name}`;
-      sep.textContent = ' · ';
-      win.textContent = quotaText(l.label);
-      sub.textContent = fmtReset(l.resetsAt); // clock time in the phone's zone and language, then the time left
-      sub.className = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
+      setText(name, `${st.logo} ${p.name}`);
+      setText(sep, ' · ');
+      setText(win, quotaText(l.label));
+      setText(sub, fmtReset(l.resetsAt)); // clock time in the phone's zone and language, then the time left
+      const cls = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
+      if (sub.className !== cls) sub.className = cls;
     };
     return { update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); } };
   },

@@ -433,7 +433,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.lhm.port": "Port",
       "s.pages.screenHidden": "Widgety na řádcích, které tato obrazovka nezobrazuje: {n}.",
       "s.display.tabletRows": "Více řádků na tabletu",
-      "s.display.tabletRowsHint": "Tablet na šířku zachová 12 sloupců a dostane víc řádků (asi 8 až 10 podle obrazovky), takže se na stránku vejde víc widgetů; na výšku jich řadí 12 vedle sebe. Widgety pod horními 6 řádky se zobrazí jen na tabletu: telefon je bez upozornění vynechá. Nejdřív aktualizujte aplikaci PhoneBox na tabletu, protože starší verze tyto widgety namačká do řádků navíc.",
+      "s.display.tabletRowsHint": "Tablet na šířku zachová 12 sloupců a dostane víc řádků (asi 8 až 10 podle obrazovky), takže se na stránku vejde víc widgetů. Widgety pod horními 6 řádky se zobrazí jen na tabletu: telefon je bez upozornění vynechá. Nejdřív aktualizujte aplikaci PhoneBox na tabletu, protože starší verze tyto widgety namačká do řádků navíc.",
       "s.pages.screenRowsVary": "Skutečný počet řádků závisí na obrazovce tabletu, například 7 při 1280 × 720 nebo 9 při 1200 × 800.",
       "s.shortcuts.lead": "Klávesy zobrazené v mřížce Zkratky a widgetech Velké tlačítko. Kliknutím na klávesu ji upravíte, přetažením změníte její pořadí. Telefon odešle pouze ID klávesy; příkazy nikdy neopustí tento počítač.",
       "s.rules.lead": "Nechte panel reagovat na to, co se děje v tomto počítači: zobrazit stránku AI, když vás Claude potřebuje, hudební stránku, když něco hraje, \"on air\" znamení během hovorů.Pravidlo je spuštěno, když jeho podmínka začíná; s pouze po dobu trvání telefonu se vrátí tam, kde byl (a pushed hodnota je odstraněna), když podmínka skončí.",

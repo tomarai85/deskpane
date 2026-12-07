@@ -23,7 +23,7 @@ async function open(page, initial = null, pages = PAGES) {
       phoneMute: () => { window.__calls.push(['mute']); return true; },
     };
   }, initial);
-  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.install({ time: new Date(2026, 0, 1, 12, 0) }); // midday where the tests run, so no night screen covers the page
   await page.goto('/panel/');
   await page.evaluate((pages) => {
     const cfg = JSON.parse(localStorage.getItem('pb-demo-config') || 'null') || {};
@@ -32,7 +32,7 @@ async function open(page, initial = null, pages = PAGES) {
   await page.reload();
   await expect(page.locator('.m-title').first()).toBeVisible();
   await page.evaluate(() => window.onAppPause(true)); // the demo's own once-a-second state would replace the media
-  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  await page.clock.pauseAt(new Date(2026, 0, 1, 12, 1));
 }
 
 /** Feeds the panel one agent state frame carrying [media] and returns the title the widget shows. */

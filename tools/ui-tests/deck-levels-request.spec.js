@@ -10,6 +10,9 @@ async function show(page, widgets) {
       pages: [{ id: 'controls', title: 'Controls', widgets }] }));
   }, widgets);
   await page.goto('/panel/');
+  // At night the built-in schedule covers the page until the saved settings turn it off, and a covered meter asks for
+  // no levels.
+  await expect(page.locator('body')).not.toHaveClass(/night/);
   await page.evaluate(() => {
     window.__stateQueries = [];
     const inner = window.fetch;
