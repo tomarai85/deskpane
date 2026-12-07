@@ -1878,10 +1878,14 @@ W.command = {
       } catch (_) { if (!res) out.textContent = online ? t('w.unavailable') : '—'; box.classList.remove('busy'); }
       busy = false;
     };
-    // output a little taller than the card is drawn smaller, down to 9 px, so its last line stays readable
+    // output a little taller than the card first closes up its lines, then is drawn smaller, down to 9 px,
+    // so its last line stays readable
     const fit = () => {
       out.style.fontSize = '';
+      out.style.lineHeight = '';
       if (out.classList.contains('big') || !out.clientHeight || out.scrollHeight <= out.clientHeight) return;
+      out.style.lineHeight = '1.2';
+      if (out.scrollHeight <= out.clientHeight) return;
       const size = parseFloat(getComputedStyle(out).fontSize) * out.clientHeight / out.scrollHeight;
       out.style.fontSize = `${Math.max(9, Math.floor(size * 10) / 10)}px`;
     };
