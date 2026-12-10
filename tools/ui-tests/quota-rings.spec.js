@@ -80,3 +80,25 @@ for (const { language, left } of [{ language: 'en', left: /in 2 h/ }, { language
     await context.close();
   });
 }
+
+// Claude's usage API reports 101 or 102 once the five-hour limit is reached: the ring prints 100, not 101.
+test('a limit reported over 100 prints as 100', async ({ page }) => {
+  await page.setViewportSize({ width: 780, height: 360 });
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display: { idleReturnSec: 0 },
+      pages: [{ id: 'q', title: 'Quotas', widgets: [{ id: 'q1', type: 'quotas', x: 0, y: 0, w: 6, h: 6, options: { providers: ['claude'] } }] }] }));
+  });
+  await page.goto('/panel/');
+  await expect(page.locator('.w-quotas')).toHaveCount(1);
+  await page.evaluate(async (now) => {
+    const { D, emit } = await import('/panel/main.js');
+    D.quotas = { providers: [{ id: 'claude', name: 'Claude', plan: 'Claude', updatedAt: now,
+      limits: [{ label: '5-hour session', percent: 101, resetsAt: now + 3600_000, windowSec: 18000 },
+               { label: 'Weekly', percent: 4, resetsAt: now + 6 * 86400_000, windowSec: 604800 }] }] };
+    emit('quotas');
+  }, NOW);
+  await expect(page.locator('.q-pct').first()).toHaveText('100%');
+  await expect(page.locator('.q-pct').nth(1)).toHaveText('4%');
+});

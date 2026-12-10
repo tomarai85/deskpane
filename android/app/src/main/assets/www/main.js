@@ -578,6 +578,9 @@ export function chart(canvas, series, opts = {}) {
   }
 }
 
+// a limit's percent as printed: a provider reports a little over 100 (101, 102) once the limit is reached
+export const quotaPct = (pct) => Math.max(0, Math.min(100, Math.round(pct)));
+
 export function ringSvg(pct, elapsed) {
   const r = 42, c = 2 * Math.PI * r;
   const off = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
@@ -827,7 +830,7 @@ export function renderStatus(el, o = {}) {
   for (const p of quotaProviders()) {
     const l = p.limits?.[0];
     if (!l || !quotaWanted(providersFor(o), p.id)) continue;
-    const s = h('span', 'qm', h('span', 'sep', '·'), p.name + ' ', h('b', null, Math.round(l.percent) + '%'));
+    const s = h('span', 'qm', h('span', 'sep', '·'), p.name + ' ', h('b', null, quotaPct(l.percent) + '%'));
     if (l.percent >= 95) s.style.color = '#f87171'; else if (l.percent >= 80) s.style.color = '#fbbf24';
     kids.push(s);
   }
